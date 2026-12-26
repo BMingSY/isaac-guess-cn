@@ -526,11 +526,72 @@ footer {
 #results > p {
   margin: 11px;
 }
-#results .badge {
-  width: 28px;
-  height: 28px;
+.item-sprite {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
   flex: none;
   filter: drop-shadow(0 2px 0 #100e20);
+}
+#finish .item-sprite {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.row > div:first-child:has(.item-sprite:not([hidden])) {
+  flex-direction: row;
+  gap: 6px;
+}
+#modal .icon-note,
+#modal .numeric-type {
+  color: var(--dim);
+  font-size: 13px;
+}
+#modal .numeric-type,
+.pack-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 16px 0;
+}
+#modal .numeric-type {
+  justify-content: space-between;
+}
+#modal .numeric-type select {
+  margin: 0;
+  font-size: 13px;
+}
+.pack-actions button {
+  flex: 1;
+  white-space: nowrap;
+  padding: 10px 12px;
+}
+#modal details {
+  font-size: 14px;
+  color: var(--dim);
+  margin-top: 12px;
+}
+#modal summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+#modal details pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.8;
+}
+#modal #counts {
+  color: var(--gold);
+  font-size: 14px;
+}
+#reset-icons {
+  font-size: 13px;
+  color: #ff9eae;
+  padding: 0;
+  margin-top: 16px;
 }
 dialog {
   width: min(480px, 92vw);

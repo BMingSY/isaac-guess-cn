@@ -5,6 +5,8 @@
   const { search, byKey, label } = IsaacSearch,
     { choose, pool, columns, compare, day } = Game;
   const paths = {
+    icons:
+      "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 17l5-5 4 4 4-6 5 6M10 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
     calendar: "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5",
     dice: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M7 7h.5M7 17h.5M12 12h.5M17 7h.5M17 17h.5",
     swords: "M3 3l4 1 12 12-3 3L4 7zM14 20l6-6M18 18l3 3M14 7l3-3 4-1-1 4-3 3M4 14l6 6M3 21l6-6",
@@ -152,7 +154,9 @@
     return (
       "<div><small>" +
       esc(title) +
-      "</small><br><b>" +
+      "</small><br>" +
+      ItemIcons.slot(x.key) +
+      "<b>" +
       esc(label(x)) +
       '</b>　<a target="_blank" rel="noreferrer" href="https://isaac.huijiwiki.com/wiki/' +
       key.toUpperCase() +
@@ -191,6 +195,7 @@
                 " " +
                 esc(cell.v) +
                 '">' +
+                (i === 0 ? ItemIcons.slot(row.key) : "") +
                 esc(cell.v) +
                 "</div>",
             )
@@ -326,6 +331,7 @@
     $("#example").innerHTML =
       "试试" + examples.map((t) => '<button data-example="' + t + '">' + t + "</button>").join("");
     if (end) $("#left").textContent = multi ? "本轮已完成" : s.end === "win" ? "挑战成功" : "挑战结束";
+    ItemIcons.refresh();
     tick();
   }
   function persist() {
@@ -422,9 +428,9 @@
               '" data-index="' +
               i +
               '" role="option">' +
-              itemIcon(x) +
-              "<strong>#" +
-              x.id +
+              ItemIcons.slot(x.key) +
+              "<strong>" +
+              x.key.toUpperCase() +
               "</strong>" +
               esc(label(x)) +
               (a ? "<small>" + esc(a) + "</small>" : "") +
@@ -436,6 +442,7 @@
           .join("")
       : "<p>当前题库没有匹配项，试试其他名字或编号。</p>";
     results.hidden = false;
+    ItemIcons.refresh();
     results.scrollTop = 0;
     $q.setAttribute("aria-expanded", "true");
     select();
@@ -653,6 +660,9 @@
     }
     const s = state();
     switch (b.dataset.action) {
+      case "icons":
+        ItemIcons.open(modal);
+        break;
       case "stats":
         stats();
         break;
