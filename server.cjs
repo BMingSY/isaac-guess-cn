@@ -39,21 +39,36 @@ const types = {
 function fail(reason) {
   throw Error(reason);
 }
-function round(r) {
+const roundMs = 120000;
+function round(r, now) {
   r.target = choose("all", null, r.target);
   r.no++;
-  r.until = Date.now() + 120000;
+  r.until = now + roundMs;
   r.history = [[], []];
+  r.events = [];
   r.pass = [false, false];
   r.winner = null;
   r.ready = [false, false];
   r.phase = "playing";
 }
-function finish(r, winner) {
+function elapsed(r, now) {
+  return Math.max(0, Math.min(roundMs, roundMs - (r.until - now)));
+}
+function finish(r, winner, now) {
   r.phase = "ended";
   r.winner = winner;
   if (winner !== null) r.score[winner]++;
   r.over = r.score.some((n) => n > r.bo / 2);
+  r.replays.push({ no: r.no, answer: r.target, winner, duration: elapsed(r, now), events: r.events });
+  // Draws can extend even a BO1 indefinitely.
+  if (r.replays.length > 32) r.replays.shift();
+}
+function replaysFor(r, me) {
+  return r.replays.map((round) => ({
+    ...round,
+    winner: round.winner === null ? null : Number(round.winner !== me),
+    events: round.events.map((e) => ({ ...e, player: Number(e.player !== me) })),
+  }));
 }
 function api(v) {
   const now = Date.now();
@@ -70,6 +85,7 @@ function api(v) {
       phase: "waiting",
       no: 0,
       score: [0, 0],
+      replays: [],
       started: now,
       seen: now,
       bo: [1, 3, 5, 7].includes(v.bo) ? v.bo : 3,
@@ -82,44 +98,49 @@ function api(v) {
     if (r.phase !== "waiting") fail("房间已满或已关闭");
     const key = token();
     r.keys.push(key);
-    round(r);
+    round(r, now);
     return { id: r.id, key };
   }
   const me = r.keys.indexOf(v.key);
   if (me < 0) fail("房间身份无效");
   const other = 1 - me;
   r.seen = now;
+  if (r.phase === "playing" && now >= r.until) finish(r, null, now);
   if (v.op === "leave") {
-    r.phase = "closed";
+    // A player may return to the lobby before the opponent receives the final score.
+    if (!r.over) r.phase = "closed";
     return { ok: true };
   }
-  if (r.phase === "playing" && now >= r.until) finish(r, null);
   if (v.op === "next" && r.phase === "ended" && !r.over && v.no === r.no) {
     r.ready[me] = true;
-    if (r.ready.every(Boolean)) round(r);
+    if (r.ready.every(Boolean)) round(r, now);
   }
   if (r.phase === "playing" && v.no === r.no) {
     if (v.op === "pass" && !r.pass[me]) {
+      r.events.push({ player: me, key: null, at: elapsed(r, now) });
       r.pass[me] = true;
-      if (r.pass[other]) finish(r, null);
+      if (r.pass[other]) finish(r, null, now);
     }
     if (v.op === "guess" && !r.pass[me]) {
       if (!allowed.has(v.guess)) fail("无效道具");
       const a = r.history[me];
       if (a.includes(v.guess)) fail("这件道具已经猜过了");
       a.push(v.guess);
-      if (v.guess === r.target) finish(r, me);
+      r.events.push({ player: me, key: v.guess, at: elapsed(r, now) });
+      if (v.guess === r.target) finish(r, me, now);
       else if (a.length >= 8) {
         r.pass[me] = true;
-        if (r.pass[other]) finish(r, null);
+        if (r.pass[other]) finish(r, null, now);
       }
     }
   }
   const state = { phase: r.phase, id: r.id, bo: r.bo, score: [r.score[me], r.score[other]], no: r.no };
+  if (r.phase === "ended" || r.phase === "closed") state.replays = replaysFor(r, me);
   if (["waiting", "closed"].includes(r.phase)) return state;
   Object.assign(state, {
     history: r.history[me].map((k) => ({ key: k, cells: compare(k, r.target) })),
     opponent: r.history[other].length,
+    opponentProgress: r.history[other].map((k) => compare(k, r.target).map((cell) => cell.c)),
     remaining: Math.max(0, r.until - now),
     pass: r.pass[me],
     otherPass: r.pass[other],

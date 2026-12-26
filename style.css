@@ -443,17 +443,17 @@ footer a:hover {
   width: min(980px, 100% - 32px);
   padding-block: 21px;
 }
-#head,
+.head,
 .row {
   display: grid;
   grid-template-columns: 1.16fr 0.8fr 0.75fr 1.7fr 1.16fr 0.85fr 0.95fr 0.86fr;
   gap: 5px;
 }
-.trinket #head,
+.trinket .head,
 .trinket .row {
   grid-template-columns: 1.3fr repeat(5, 1fr);
 }
-#head div {
+.head div {
   padding: 4px 0 12px;
   border-bottom: 4px solid var(--ink);
   font-size: 18px;
@@ -510,12 +510,346 @@ footer a:hover {
   margin-top: 14px;
   font-size: 16px;
 }
-#duel {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+.in-duel {
+  --gap: 14px;
+  --page: min(980px, 100% - 32px);
+}
+.in-duel .mast,
+#duel,
+.track-label,
+.replay-title,
+.transport {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.in-duel .mast,
+#duel {
+  padding: 9px 18px;
+}
+.in-duel .logo {
+  font-size: 36px;
+  transform: none;
+}
+.in-duel .switch {
+  display: none;
+}
+#duel {
+  font-size: 18px;
+  white-space: nowrap;
+}
+#duel button {
+  gap: 0;
+}
+#duel strong {
+  font-size: 26px;
+  margin: 0 10px;
+  color: var(--red);
+}
+#duel b {
+  display: flex;
+  align-items: center;
+}
+.in-duel #tools {
+  width: var(--page);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(344px, 2fr) minmax(0, 3fr);
+  column-gap: var(--gap);
+}
+.in-duel #tools .panel {
+  width: 100%;
+  min-width: 0;
+}
+.in-duel #tools .board,
+.in-duel #tools .guide {
+  grid-column: 1 / -1;
+}
+.in-duel #tools .guide {
+  width: min(100%, 404px);
+}
+#race {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 12px;
+}
+.tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.track:first-child {
+  padding-right: 14px;
+  border-right: 2px solid #956f53;
+}
+.track + .track {
+  padding-left: 14px;
+}
+.track-label {
+  border-bottom: 3px solid var(--ink);
+  margin-bottom: 4px;
+  padding: 0 3px 5px;
   font-size: 16px;
+}
+.track-label b {
+  font-size: 20px;
+  color: var(--red);
+}
+.move {
+  --icon: 26px;
+  height: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  font-size: 16px;
+}
+.move-no {
+  color: #653f31;
+  min-width: 14px;
+}
+.piece {
+  width: var(--icon);
+  flex: none;
+  font-size: 21px;
+  font-weight: bold;
+  color: #754938;
+}
+.move-name {
+  display: none;
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  flex: 1;
+}
+.chips i {
+  height: 18px;
+  border: 2px solid #392119;
+  border-radius: 2px;
+}
+.chips .empty {
+  background: #b99876;
+  border-color: #aa8566;
+}
+button.move:hover,
+.move[aria-current="true"] {
+  background: #f8d9a5;
+  outline: 2px solid #935033;
+}
+.race-tip,
+#replayAnswer {
+  margin-top: 8px;
+  color: #603d32;
+  font-size: 16px;
+}
+.recent {
+  margin-top: 14px;
+}
+#inviteLink {
+  width: 100%;
+  margin-top: 12px;
+}
+dialog:has(#replay) {
+  width: min(980px, 100% - 24px);
+  padding: 18px;
+  max-height: 95dvh;
+}
+.replay-title {
+  justify-content: center;
+  padding-right: 28px;
+}
+.transport {
+  margin: 14px auto 18px;
+}
+#seek {
+  accent-color: var(--red);
+  cursor: pointer;
+  padding: 0;
+  flex: 1;
+}
+#position {
+  min-width: 68px;
+}
+#eventText {
+  background: #724132;
+  color: #ffedc8;
+  margin-top: 12px;
+  padding: 6px;
+}
+#detail {
+  width: 100%;
+  min-height: 155px;
+  padding-block: 6px;
+}
+#replayAnswer {
+  --icon: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 14px;
+  margin: 0;
+}
+@media (min-width: 781px) {
+  #replay .move-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    flex-basis: 37%;
+  }
+}
+@media (max-width: 780px) {
+  .in-duel {
+    --page: min(560px, 100% - 24px);
+    --gap: 12px;
+  }
+  .in-duel #tools {
+    display: block;
+  }
+  .in-duel .tagline,
+  .in-duel #headline,
+  .in-duel #buddy {
+    display: none;
+  }
+  .in-duel .game {
+    padding-block: 10px;
+  }
+  .in-duel .health,
+  .in-duel .health > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 0;
+  }
+  .in-duel #tools #hearts {
+    max-width: none;
+    margin: 0;
+    gap: 1px;
+  }
+  .in-duel #hearts img {
+    width: clamp(13px, 4vw, 20px);
+    height: auto;
+  }
+  .in-duel .life {
+    gap: 8px;
+    font-size: 16px;
+  }
+  .in-duel #support {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+  }
+  .in-duel #example {
+    gap: 8px;
+  }
+  .in-duel .links,
+  .in-duel #example {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  #race .move {
+    --icon: 23px;
+    height: 24px;
+  }
+  #race .chips i {
+    height: 15px;
+  }
+}
+@media (max-width: 560px) {
+  .in-duel {
+    padding-top: 8px;
+    --gap: 8px;
+  }
+  .in-duel .mast,
+  #duel {
+    padding: 6px 9px;
+  }
+  .in-duel .logo {
+    font-size: 27px;
+    letter-spacing: 1px;
+  }
+  .in-duel .tools {
+    gap: 3px;
+  }
+  .in-duel .tools i svg {
+    width: 25px;
+    height: 25px;
+  }
+  #duel {
+    gap: 4px;
+    font-size: 15px;
+  }
+  #duel strong {
+    font-size: 20px;
+    margin: 0 4px;
+  }
+  #duel button,
+  .transport button {
+    padding: 4px 7px;
+    font-size: 15px;
+    min-height: 32px;
+  }
+  .track:first-child {
+    padding-right: 7px;
+  }
+  .track + .track {
+    padding-left: 7px;
+  }
+  .track-label {
+    gap: 2px;
+    font-size: 14px;
+  }
+  .track-label b {
+    font-size: 17px;
+  }
+  .move {
+    --icon: 24px;
+    gap: 2px;
+    height: 26px;
+  }
+  .move-no {
+    min-width: 10px;
+    font-size: 14px;
+  }
+  .chips {
+    gap: 2px;
+  }
+  .chips i {
+    border-width: 1px;
+    height: 15px;
+  }
+  dialog:has(#replay) {
+    padding: 10px;
+  }
+  .replay-title {
+    justify-content: flex-start;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .replay-title select {
+    font-size: 16px;
+  }
+  .transport {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin: 10px auto;
+  }
+  #seek {
+    flex-basis: 65%;
+  }
+  #detail {
+    padding-inline: 0;
+  }
 }
 #setup > div {
   padding-block: 8px;
@@ -533,7 +867,7 @@ footer a:hover {
   margin-left: 10px;
 }
 #joinCode {
-  width: 150px;
+  width: min(195px, 65%);
   margin-right: 10px;
 }
 #finish {
@@ -680,7 +1014,7 @@ dialog:has(#atlas) {
     width: min(576px, 100% - 24px);
     padding: 10px;
   }
-  #head {
+  .head {
     display: none;
   }
   .board:not(:has(.row)) {
@@ -792,6 +1126,23 @@ dialog:has(#atlas) {
   }
 }
 @media (max-width: 360px) {
+  #duel button span {
+    display: none;
+  }
+  #duel,
+  .in-duel .life {
+    font-size: 14px;
+  }
+  .in-duel .clock {
+    font-size: 19px;
+  }
+  .replay-title h2 {
+    font-size: 19px;
+  }
+  .replay-title select {
+    font-size: 15px;
+    padding-inline: 2px;
+  }
   #atlas {
     grid-template-columns: repeat(3, 1fr);
   }
