@@ -1,4 +1,4 @@
-/* Local, two-player LAN server. No third-party packages or persistent identifiers. */
+/* Two-player server for local play, LAN, or an HTTPS reverse proxy. */
 const http = require("node:http"),
   fs = require("node:fs"),
   path = require("node:path");
@@ -133,12 +133,21 @@ function api(v) {
     });
   return state;
 }
-function makeServer() {
+function parsePublicOrigin(value) {
+  if (!value) return null;
+  const url = URL.canParse(value) ? new URL(value) : null;
+  if (url?.protocol !== "https:" || url.href !== url.origin + "/")
+    throw Error("PUBLIC_ORIGIN 应为 HTTPS 站点地址，例如 https://game.example.com");
+  return url.origin;
+}
+function makeServer({ publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
+  // TLS ends at the proxy. Never derive the public origin from forwarded host headers.
+  const origin = parsePublicOrigin(publicOrigin);
   return http.createServer(async (req, res) => {
     const headers = {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer",
+      "Referrer-Policy": "same-origin",
       "Content-Security-Policy":
         "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
     };
@@ -149,16 +158,28 @@ function makeServer() {
       });
       res.end(body);
     };
+    if (origin && req.headers["x-forwarded-proto"] === "http") {
+      const target = req.url.startsWith("/") ? req.url : "/";
+      res.writeHead(308, { ...headers, Location: origin + target });
+      return res.end();
+    }
     const file = req.url.split("?")[0].slice(1) || "index.html";
-    if (req.method === "GET" && files.has(file)) {
+    if ((req.method === "GET" || req.method === "HEAD") && files.has(file)) {
+      if (origin) {
+        // Keep the HTML intact through the proxy so it matches the self-only CSP.
+        if (file === "index.html")
+          headers["Cache-Control"] = "public, no-transform, max-age=0, must-revalidate";
+        if (/\.(png|woff2)$/.test(file)) headers["Cache-Control"] = "public, max-age=3600";
+      }
       return fs.readFile(path.join(__dirname, file), (e, b) =>
         e ? send(404, "text/plain", "Missing file") : send(200, types[file.split(".").pop()], b),
       );
     }
     if (req.method !== "POST" || file !== "room") return send(404, "text/plain", "Not found");
+    const expectedOrigin = origin || "http://" + req.headers.host;
     if (
       req.headers["content-type"] !== "application/json" ||
-      (req.headers.origin && req.headers.origin !== "http://" + req.headers.host)
+      (req.headers.origin !== undefined && req.headers.origin !== expectedOrigin)
     )
       return send(403, "text/plain", "Forbidden");
     try {
@@ -186,12 +207,14 @@ if (require.main === module) {
     process.exitCode = 1;
   });
   server.listen(port, lan ? "0.0.0.0" : "127.0.0.1", () => {
-    console.log("撒一把  http://127.0.0.1:" + port);
+    const address = process.env.PUBLIC_ORIGIN || "http://127.0.0.1:" + server.address().port;
+    console.log("撒一把  " + address);
+    if (process.env.PUBLIC_ORIGIN) return;
     if (lan)
       for (const net of Object.values(require("node:os").networkInterfaces()))
         for (const addr of net)
           if (addr.family === "IPv4" && !addr.internal)
-            console.log("局域网  http://" + addr.address + ":" + port);
+            console.log("局域网  http://" + addr.address + ":" + server.address().port);
   });
 }
 module.exports = { makeServer };

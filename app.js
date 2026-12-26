@@ -71,6 +71,7 @@
     room: { title: "双人对战", item: "c579", buddy: "c100" },
   };
   const order = Object.keys(modes);
+  const online = location.protocol === "https:";
   const route = () => (order.includes(location.hash.slice(1)) ? location.hash.slice(1) : "menu");
   let session = read("session", null, sessionStorage),
     room = null,
@@ -678,10 +679,15 @@
   function lobbyView() {
     const box = $("#setup");
     if (room?.phase === "waiting") {
+      const invite = online
+        ? "把房间码发给好友。对方在本站打开「双人对战」，输入房间码即可加入。"
+        : "用另一个浏览器或无痕窗口加入。局域网对战时，请把局域网地址和房间码一起发给好友。";
       box.innerHTML =
         "<div><h2>房间码　" +
         room.id +
-        '</h2><p>等待另一位玩家加入。可用另一个浏览器或无痕窗口加入，或在局域网模式下邀请好友。</p></div><div><button class="gold" data-action="share">复制房间码</button> <button data-action="leave">关闭房间</button></div>';
+        "</h2><p>" +
+        invite +
+        '</p></div><div><button class="gold" data-action="share">复制房间码</button> <button data-action="leave">关闭房间</button></div>';
     } else if (room?.phase === "closed")
       box.innerHTML =
         '<div><h2>对方已离开</h2><button class="muted-btn" data-action="leave">返回大厅</button></div>';
@@ -690,7 +696,7 @@
         '<div><h2>开启双人模式</h2><p>在项目目录双击 play.cmd，或运行 node server.cjs，然后从本机地址进入。单人模式可以离线游玩。</p></div><div><button class="gold" data-mode="free">先练一局</button></div>';
     else
       box.innerHTML =
-        '<div><h2>创建房间</h2><p>每轮 8 次机会，先猜中的一方得分。</p><button class="gold" data-action="create">创建房间</button><select aria-label="赛制" id="bo"><option value="1">BO1</option><option value="3" selected>BO3</option><option value="5">BO5</option><option value="7">BO7</option></select></div><div><h2>加入房间</h2><p>连接同一台服务器，输入好友的房间码。</p><input id="joinCode" placeholder="六位房间码" aria-label="房间码" maxlength="6"><button class="gold" data-action="join">加入</button></div>';
+        '<div><h2>创建房间</h2><p>每轮 8 次机会，先猜中的一方得分。</p><button class="gold" data-action="create">创建房间</button><select aria-label="赛制" id="bo"><option value="1">BO1</option><option value="3" selected>BO3</option><option value="5">BO5</option><option value="7">BO7</option></select></div><div><h2>加入房间</h2><p>输入好友发来的六位房间码。</p><input id="joinCode" placeholder="六位房间码" aria-label="房间码" maxlength="6"><button class="gold" data-action="join">加入</button></div>';
   }
   let pollBusy = false;
   async function post(v) {
@@ -698,7 +704,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(v),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(online ? 12000 : 5000),
     });
     const data = await res.json();
     if (data.error) throw Error(data.error);
@@ -744,7 +750,8 @@
         clearRoom();
         render();
       }
-      toast(/[\u4e00-\u9fff]/.test(e.message) ? e.message : "暂时无法连接对战服务器，请检查本地服务");
+      const message = online ? "暂时无法连接对战服务器，请稍后重试" : "请检查本地服务和网络连接";
+      toast(/[\u4e00-\u9fff]/.test(e.message) ? e.message : message);
     } finally {
       if (poll) pollBusy = false;
       else busy = false;
