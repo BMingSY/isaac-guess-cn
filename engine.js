@@ -17,7 +17,14 @@
   const sources = [...sourceCounts.keys()].sort((a, b) => sourceCounts.get(b) - sourceCounts.get(a));
   const attempts = [5, 8, 12],
     durations = [60, 120, 180];
-  const defaultRules = { mode: "item", filter: "all", pools: [], tries: 8, seconds: 120 };
+  const defaultRules = {
+    mode: "item",
+    filter: "all",
+    pools: [],
+    tries: 8,
+    seconds: 120,
+    hideIdClue: false,
+  };
   const versions = ["重生", "胎衣", "胎衣+", "忏悔"];
   const day = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   function pool(filter) {
@@ -38,12 +45,13 @@
   }
   function roomRules(input = {}) {
     if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("房间规则格式错误");
-    const { mode, filter, pools, tries, seconds } = { ...defaultRules, ...input };
+    const { mode, filter, pools, tries, seconds, hideIdClue } = { ...defaultRules, ...input };
     if (
       !Object.keys(roomModes).includes(mode) ||
       !Object.keys(roomFilters).includes(filter) ||
       !Array.isArray(pools) ||
       pools.some((p) => !sources.includes(p)) ||
+      typeof hideIdClue !== "boolean" ||
       !attempts.includes(tries) ||
       !durations.includes(seconds)
     )
@@ -54,6 +62,7 @@
       pools: mode === "trinket" ? [] : [...new Set(pools)],
       tries,
       seconds,
+      hideIdClue,
     };
     if (mode !== "trinket" && roomPool(rules, "item").length < 2)
       throw Error("请扩大道具范围，至少需要 2 件道具");
@@ -77,14 +86,15 @@
   }
   const names = ["物品", "品质", "类型", "道具池", "标签", "解锁", "版本", "编号"];
   const trinket = ["饰品", "中文名长度", "英文名长度", "解锁", "版本", "编号"];
-  const duelItems = ["道具", "品质", "类型", "道具池", "效果", "标签", "解锁", "版本", "编号"];
-  const duelTrinkets = ["饰品", "效果", "触发条件", "解锁", "版本", "编号"];
-  function columns(key) {
-    if (key === "item") return duelItems;
-    if (key === "trinket") return duelTrinkets;
-    return key.startsWith("t") ? trinket : names;
+  const duelColumns = {
+    item: ["道具", "品质", "类型", "道具池", "效果", "标签", "解锁", "版本", "编号"],
+    trinket: ["饰品", "效果", "触发条件", "解锁", "版本", "编号"],
+  };
+  function columns(key, { hideIdClue } = {}) {
+    const heads = duelColumns[key] || (key.startsWith("t") ? trinket : names);
+    return hideIdClue ? heads.slice(0, -1) : heads;
   }
-  function compare(guess, target, mode) {
+  function compare(guess, target, mode, { hideIdClue } = {}) {
     if (guess[0] !== target[0]) throw Error("请猜本轮指定的类别");
     const x = byKey.get(guess),
       y = byKey.get(target);
@@ -119,7 +129,7 @@
       ...clues,
       same(x.unlock ? "需解锁" : "初始", x.unlock === y.unlock),
       num(versions.indexOf(x.ver), versions.indexOf(y.ver), 1, x.ver),
-      num(x.id, y.id, 25),
+      ...(hideIdClue ? [] : [num(x.id, y.id, 25)]),
     ];
   }
   globalThis.Game = {

@@ -49,10 +49,13 @@ test("room configuration and out-of-pool guesses are checked on the server", asy
     { pools: "商店" },
     { tries: 6 },
     { seconds: 0 },
+    { hideIdClue: "false" },
+    { hideIdClue: 1 },
     { pools: ["星象房"], filter: "active" },
   ])
     assert((await rpc("create", {}, { rules })).error);
   const rules = roomRules({ pools: ["星象房"], seconds: 60, tries: 5 });
+  assert.equal(rules.hideIdClue, false);
   const a = await rpc("create", {}, { rules });
   assert.deepEqual((await rpc("state", a)).rules, rules);
   const b = await rpc("join", { id: a.id }, { rules: { mode: "mixed" } });
@@ -155,6 +158,40 @@ test("a mixed room announces each roll, restricts guesses and replays the correc
   }
 });
 
+test("hiding the ID removes its clue and color for both players and in replay", async (t) => {
+  const rpc = await setup(t);
+  let draw = 0;
+  t.mock.method(Math, "random", () => draw);
+  for (const [mode, category, guess] of [
+    ["item", "item", "c114"],
+    ["trinket", "trinket", "t8"],
+    ["mixed", "item", "c2"],
+    ["mixed", "trinket", "t1"],
+  ]) {
+    draw = mode === "mixed" && category === "trinket" ? 0.5 : 0;
+    const rules = roomRules({ mode, hideIdClue: true });
+    const target = roomTarget(roomPool(rules), mode);
+    const a = await rpc("create", {}, { rules });
+    assert.equal((await rpc("state", a)).rules.hideIdClue, true);
+    const b = await rpc("join", { id: a.id }, { rules: { hideIdClue: false } });
+    const mine = await rpc("guess", b, { no: 1, guess, hideIdClue: false });
+    const other = await rpc("state", a);
+    assert.equal(mine.rules.hideIdClue, true);
+    const expected = compare(guess, target, category).slice(0, -1);
+    assert.deepEqual(columns(category, mine.rules), columns(category).slice(0, -1));
+    assert.equal(expected.length, category === "item" ? 8 : 5);
+    assert.deepEqual(mine.history, [{ key: guess, cells: expected }]);
+    assert.deepEqual(other.opponentProgress, [expected.map((cell) => cell.c)]);
+    assert(!other.answer && !other.replays);
+    const won = await rpc("guess", a, { no: 1, guess: target });
+    assert.equal(won.history[0].cells.length, expected.length);
+    const replay = (await rpc("state", b)).replays[0];
+    assert.equal(replay.hideIdClue, true);
+    assert.deepEqual(compare(guess, replay.answer, replay.mode, replay), expected);
+    assert(!columns(replay.mode, replay).includes("编号"));
+  }
+});
+
 test("trinket duels have six columns and exhaust the configured number of guesses", async (t) => {
   t.mock.method(Math, "random", () => 0);
   const rpc = await setup(t);
@@ -180,7 +217,7 @@ test("trinket duels have six columns and exhaust the configured number of guesse
 test("unanimous cancellable rematch, fresh score, same rules, isolated actions and replays", async (t) => {
   t.mock.method(Math, "random", () => 0);
   const rpc = await setup(t);
-  const rules = roomRules({ mode: "trinket", tries: 12, seconds: 180 });
+  const rules = roomRules({ mode: "trinket", tries: 12, seconds: 180, hideIdClue: true });
   const a = await rpc("create", { bo: 1, rules });
   const b = await rpc("join", { id: a.id });
   const first = { no: 1, match: 1 },
@@ -212,6 +249,8 @@ test("unanimous cancellable rematch, fresh score, same rules, isolated actions a
   assert(!stale.otherPass && !stale.history.length);
   const second = await rpc("guess", b, { match: 2, no: 1, guess: "t2" });
   assert(second.over && !second.rematch.voted);
+  assert.equal(second.history[0].cells.length, 5);
+  assert(second.replays.every((round) => round.hideIdClue));
   assert.deepEqual(
     second.replays.map((r) => [r.match, r.no, r.winner]),
     [

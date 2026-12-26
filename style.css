@@ -455,7 +455,16 @@ footer a:hover {
 }
 .duel-items .head,
 .duel-items .row {
-  grid-template-columns: 1.28fr 0.76fr 0.7fr 1.67fr 1.43fr 1.04fr 0.83fr 0.88fr 0.86fr;
+  --item-columns: 1.28fr 0.76fr 0.7fr 1.67fr 1.43fr 1.04fr 0.83fr 0.88fr;
+  grid-template-columns: var(--item-columns) 0.86fr;
+}
+@media (min-width: 781px) {
+  .duel-items.no-id :is(.head, .row) {
+    grid-template-columns: var(--item-columns);
+  }
+  .trinket.no-id :is(.head, .row) {
+    grid-template-columns: 1.3fr 1.2fr 1.2fr 0.85fr 0.85fr;
+  }
 }
 .effect-text {
   grid-column: 1 / -1;
@@ -1000,6 +1009,27 @@ dialog:has(#replay) {
   width: 100%;
   margin-top: 5px;
 }
+.id-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  min-height: 36px;
+  margin: -5px 0 9px;
+  cursor: pointer;
+}
+.id-rule input {
+  margin: 0;
+  width: 19px;
+  height: 19px;
+  accent-color: var(--red);
+  cursor: pointer;
+}
+.id-rule small {
+  margin-left: auto;
+  color: #593626;
+  font-size: 15px;
+}
 #poolWarning:not(:empty) {
   color: var(--red);
   margin-bottom: 8px;
@@ -1282,7 +1312,6 @@ dialog:has(#atlas) {
   }
   .in-duel #tools .board:not(:has(.row)) .head {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .in-duel #head div {
     font-size: 15px;
@@ -1294,9 +1323,19 @@ dialog:has(#atlas) {
     gap: 4px;
     margin: 0;
   }
+  .in-duel #tools .board:not(:has(.row)) .head,
   .board.trinket .row,
   .board.duel-items .row {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(var(--mobile-cols, 3), minmax(0, 1fr));
+  }
+  .board.no-id {
+    --mobile-cols: 6;
+  }
+  .no-id :is(.head, .row) > div {
+    grid-column: span 2;
+  }
+  .no-id :is(.head, .row) > div:nth-last-of-type(-n + 2) {
+    grid-column: span 3;
   }
   .row > div {
     min-height: 76px;

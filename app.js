@@ -180,7 +180,7 @@
         Game.all.length +
         " 件可猜道具和 " +
         pool("trinket").length +
-        " 件饰品。版本从重生起算。跟班按 Wiki 的跟班标签划分，标签栏只取常见主题，空集显示「无」。</p><p>试试「妈刀」「金选」「lhh」「D6」「C118」。方向键选择，回车提交。可用编号区分同名道具。</p><p>每天北京时间零点换题。自由练习可筛选道具，饰品练习单独计进度，两种练习都可限时。</p><p>双人对战由房主选择题库、赛制、机会和限时。先猜中得分，平局重赛。右侧只显示对手的颜色格，结算后可回放。整场结束后双方都点「再来一局」即可原房间再战。</p><p>混池每轮开局公布类别，道具和饰品各占一半概率。道具多看品质、道具池和效果，饰品多看效果和触发条件。效果和触发条件按主要特征分组，绿色表示整组相同，橙色表示有重合。可以空格分隔关键词搜索，例如「受伤 硬币」。</p>",
+        " 件饰品。版本从重生起算。跟班按 Wiki 的跟班标签划分，标签栏只取常见主题，空集显示「无」。</p><p>试试「妈刀」「金选」「lhh」「D6」「C118」。方向键选择，回车提交。可用编号区分同名道具。</p><p>每天北京时间零点换题。自由练习可筛选道具，饰品练习单独计进度，两种练习都可限时。</p><p>双人对战由房主选择题库、赛制、机会和限时。勾选「隐藏编号线索」后，双方都看不到编号的大小和远近提示，仍可按编号搜索。先猜中得分，平局重赛。右侧只显示对手的颜色格，结算后可回放。整场结束后双方都点「再来一局」即可原房间再战。</p><p>混池每轮开局公布类别，道具和饰品各占一半概率。道具多看品质、道具池和效果，饰品多看效果和触发条件。效果和触发条件按主要特征分组，绿色表示整组相同，橙色表示有重合。可以空格分隔关键词搜索，例如「受伤 硬币」。</p>",
     );
   }
   function catalog() {
@@ -289,13 +289,15 @@
     const effect = showEffect ? `<p class="effect-text">${esc(byKey.get(row.key).effect)}</p>` : "";
     return `<div class="row">${cells.join("")}${effect}</div>`;
   }
-  function styleBoard(el, group) {
+  function styleBoard(el, group, { hideIdClue }) {
     el.classList.toggle("trinket", group === "t" || group === "trinket");
     el.classList.toggle("duel-items", group === "item");
+    el.classList.toggle("no-id", !!hideIdClue);
   }
-  function board(history, group, tries) {
-    const heads = columns(group);
-    styleBoard($("#tools .board"), group);
+  function board(history, group, rules) {
+    const { tries } = rules;
+    const heads = columns(group, rules);
+    styleBoard($("#tools .board"), group, rules);
     $("#head").innerHTML = headHTML(heads);
     $("#history").innerHTML = history
       .slice()
@@ -309,8 +311,9 @@
   }
   const sides = ["我方", "对手"];
   const colorsOf = (cells) => cells.map((cell) => cell.c);
-  function tracksHTML(tracks, passed, { mode = "c", tries = 8 }, current) {
-    const heads = columns(mode);
+  function tracksHTML(tracks, passed, settings, current) {
+    const { mode = "c", tries = 8 } = settings;
+    const heads = columns(mode, settings);
     function move(row, i) {
       const name = !row ? "未猜" : row.key ? label(byKey.get(row.key)) : "已隐藏";
       const description = row ? row.colors.map((c, j) => heads[j] + colorName[c]).join("，") : "";
@@ -345,7 +348,7 @@
       if (key)
         tracks[player].push({
           key,
-          colors: colorsOf(compare(key, round.answer, round.mode)),
+          colors: colorsOf(compare(key, round.answer, round.mode, round)),
           step: i + 1,
         });
     });
@@ -366,8 +369,8 @@
         : "本轮双方都没有提交猜测";
     $("#race").innerHTML =
       tracksHTML(tracks, ended ? [] : [room.pass, room.otherPass], {
+        ...room.rules,
         mode: room.category,
-        tries: room.rules.tries,
       }) + `<p class="race-tip">${tip}</p>`;
   }
   function recentReplay() {
@@ -431,12 +434,16 @@
           ? "本轮开始"
           : sides[e.player] + (e.key ? "猜了 " + label(byKey.get(e.key)) : "放弃了本轮");
       $("#eventText").textContent = time + "　" + text;
-      const heads = columns(round.mode || "c");
+      const heads = columns(round.mode || "c", round);
       $("#detail").innerHTML = e?.key
         ? '<div class="head">' +
           headHTML(heads) +
           "</div>" +
-          rowHTML({ key: e.key, cells: compare(e.key, round.answer, round.mode) }, heads, !!round.mode)
+          rowHTML(
+            { key: e.key, cells: compare(e.key, round.answer, round.mode, round) },
+            heads,
+            !!round.mode,
+          )
         : "";
     }
     function start() {
@@ -446,7 +453,7 @@
     }
     function loadRound(at) {
       round = rounds[select.selectedIndex];
-      styleBoard($("#detail"), round.mode);
+      styleBoard($("#detail"), round.mode, round);
       total = round.events.length;
       slider.max = total;
       $("#replayAnswer").innerHTML =
@@ -574,12 +581,12 @@
                   "</button>"),
           ) + (room.over ? voteStatus(room.rematch) : "");
       } else if (room.pass) $("#finish").textContent = "本轮机会已用完或已放弃，等待对手完成。";
-      board(history, room.category, room.rules.tries);
+      board(history, room.category, room.rules);
     } else {
       end = s.end;
       trinket = s.filter === "trinket";
       history = s.guesses.map((key) => ({ key, cells: compare(key, s.key) }));
-      board(history, trinket ? "t" : "c", s.tries);
+      board(history, trinket ? "t" : "c", s);
       if (end)
         $("#finish").innerHTML = answerHTML(
           s.key,
@@ -608,8 +615,9 @@
     $("#finish").hidden = !end;
     $("#support").hidden = $("#form").hidden = !!end;
     $q.placeholder = `${trinket ? "饰品" : "道具"}名、效果、拼音或编号…`;
+    const hideIdClue = multi && room.rules.hideIdClue;
     const examples = trinket
-      ? ["受伤", "回形针", "T12"]
+      ? ["受伤", "回形针", hideIdClue ? "射击" : "T12"]
       : practice && s.filter === "active"
         ? ["D6", "圣经", "R键"]
         : practice && s.filter === "four"
@@ -623,10 +631,14 @@
     }
     for (const x of candidates) {
       if (picks.size >= 3) break;
-      if (!picks.has(x.key)) picks.set(x.key, x.key.toUpperCase());
+      if (picks.has(x.key)) continue;
+      const example = hideIdClue
+        ? x.effects.find((word) => word.length <= 2 && ![...picks.values()].includes(word))
+        : x.key.toUpperCase();
+      if (example) picks.set(x.key, example);
     }
     $("#example").innerHTML = [...picks]
-      .map(([key, t]) => `<button data-example="${t}">${ItemIcons.slot(key)}${t}</button>`)
+      .map(([key, t]) => `<button data-example="${esc(t)}">${ItemIcons.slot(key)}${esc(t)}</button>`)
       .join("");
     if (end) $("#left").textContent = multi ? "本轮已完成" : s.end === "win" ? "挑战成功" : "挑战结束";
     tick();
@@ -917,12 +929,13 @@
     return `${count} 道具 + ${items.length - count} 饰品`;
   }
   function ruleSummary({ bo, rules }) {
-    const { mode, filter, pools, seconds, tries } = rules;
+    const { mode, filter, pools, seconds, tries, hideIdClue } = rules;
     return `<div class="rule-summary">
       <b>BO${bo}　·　每轮 ${seconds} 秒　·　${tries} 次机会</b>
       <div>${roomModes[mode]}　·　${poolCount(rules)}</div>
       ${mode === "trinket" ? "" : `<div>${roomFilters[filter]} · ${pools.length ? pools.map(esc).join("、") : "不限道具池"}</div>`}
       ${mode === "mixed" ? `<small>${mixedTip}</small>` : ""}
+      ${hideIdClue ? "<div>已隐藏编号线索，仍可按编号搜索。</div>" : ""}
       <small>可按效果搜索，多个关键词用空格分隔。效果${mode === "item" ? "" : "和触发条件"}部分相同显示橙色，完全相同显示绿色。</small>
     </div>`;
   }
@@ -933,6 +946,7 @@
       pools: $$("#poolChoices input:checked").map((input) => input.value),
       seconds: +$("#roomSeconds").value,
       tries: +$("#roomTries").value,
+      hideIdClue: $("#hideIdClue").checked,
     };
   }
   function updateSetup() {
@@ -995,6 +1009,10 @@
         <label>每轮限时<select id="roomSeconds">${options(Game.durations, draft.seconds, (n) => n + " 秒")}</select></label>
         <label>猜测机会<select id="roomTries">${options(Game.attempts, draft.tries, (n) => n + " 次")}</select></label>
       </div>
+      <label class="id-rule">
+        <input type="checkbox" id="hideIdClue" ${draft.hideIdClue ? "checked" : ""}>
+        隐藏编号线索<small>仍可按编号搜索</small>
+      </label>
       <div id="poolWarning" role="alert"></div>
       <button class="gold" data-action="create">创建房间</button>
     </div>

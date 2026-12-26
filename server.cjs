@@ -72,6 +72,7 @@ function finish(r, winner, now) {
     no: r.no,
     mode: r.category,
     tries: r.rules.tries,
+    hideIdClue: r.rules.hideIdClue,
     answer: r.target,
     winner,
     duration: elapsed(r, now),
@@ -188,13 +189,12 @@ function api(v) {
   const alreadySeen = v.op === "state" && current && v.haveReplay === true;
   if ((r.phase === "ended" && !alreadySeen) || r.phase === "closed") state.replays = replaysFor(r, me);
   if (["waiting", "closed"].includes(r.phase)) return state;
+  const clues = (key) => compare(key, r.target, r.category, r.rules);
   Object.assign(state, {
     category: r.category,
-    history: r.history[me].map((k) => ({ key: k, cells: compare(k, r.target, r.category) })),
+    history: r.history[me].map((key) => ({ key, cells: clues(key) })),
     opponent: r.history[other].length,
-    opponentProgress: r.history[other].map((k) =>
-      compare(k, r.target, r.category).map((cell) => cell.c),
-    ),
+    opponentProgress: r.history[other].map((key) => clues(key).map((cell) => cell.c)),
     remaining: Math.max(0, r.until - now),
     pass: r.pass[me],
     otherPass: r.pass[other],
