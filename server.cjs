@@ -6,9 +6,8 @@ const { randomBytes, randomInt } = require("node:crypto");
 require("./catalog.js");
 require("./search.js");
 require("./engine.js");
-const { all, compare, choose } = Game;
+const { compare, roomPool, roomRules, roomTarget } = Game;
 const rooms = new Map();
-const allowed = new Set(all.map((x) => x.key));
 const token = () => randomBytes(18).toString("hex");
 const code = () =>
   Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[randomInt(31)]).join("");
@@ -39,11 +38,11 @@ const types = {
 function fail(reason) {
   throw Error(reason);
 }
-const roundMs = 120000;
 function round(r, now) {
-  r.target = choose("all", null, r.target);
+  r.target = roomTarget(r.items, r.rules.mode, r.target);
+  r.category = r.target[0] === "t" ? "trinket" : "item";
   r.no++;
-  r.until = now + roundMs;
+  r.until = now + r.rules.seconds * 1000;
   r.history = [[], []];
   r.events = [];
   r.pass = [false, false];
@@ -51,7 +50,16 @@ function round(r, now) {
   r.ready = [false, false];
   r.phase = "playing";
 }
+function startMatch(r, now) {
+  r.match++;
+  r.no = 0;
+  r.score = [0, 0];
+  r.over = false;
+  r.votes = [false, false];
+  round(r, now);
+}
 function elapsed(r, now) {
+  const roundMs = r.rules.seconds * 1000;
   return Math.max(0, Math.min(roundMs, roundMs - (r.until - now)));
 }
 function finish(r, winner, now) {
@@ -59,8 +67,17 @@ function finish(r, winner, now) {
   r.winner = winner;
   if (winner !== null) r.score[winner]++;
   r.over = r.score.some((n) => n > r.bo / 2);
-  r.replays.push({ no: r.no, answer: r.target, winner, duration: elapsed(r, now), events: r.events });
-  // Draws can extend even a BO1 indefinitely.
+  r.replays.push({
+    match: r.match,
+    no: r.no,
+    mode: r.category,
+    tries: r.rules.tries,
+    answer: r.target,
+    winner,
+    duration: elapsed(r, now),
+    events: r.events,
+  });
+  // Keep finished rounds through rematches, bounded even with unlimited draws.
   if (r.replays.length > 32) r.replays.shift();
 }
 function replaysFor(r, me) {
@@ -76,6 +93,8 @@ function api(v) {
     if (now - r.seen > 30 * 60000 || now - r.started > 6 * 3600000) rooms.delete(id);
   if (v.op === "create") {
     if (rooms.size >= 128) fail("房间数量已达上限");
+    const rules = roomRules(v.rules);
+    const items = roomPool(rules);
     let id = code();
     while (rooms.has(id)) id = code();
     const key = token();
@@ -83,11 +102,16 @@ function api(v) {
       id,
       keys: [key],
       phase: "waiting",
+      rules,
+      items,
+      allowed: new Set(items.map((x) => x.key)),
+      match: 0,
       no: 0,
       score: [0, 0],
       replays: [],
       started: now,
       seen: now,
+      presence: [now, 0],
       bo: [1, 3, 5, 7].includes(v.bo) ? v.bo : 3,
     });
     return { id, key };
@@ -98,49 +122,79 @@ function api(v) {
     if (r.phase !== "waiting") fail("房间已满或已关闭");
     const key = token();
     r.keys.push(key);
-    round(r, now);
+    r.presence[1] = r.seen = now;
+    startMatch(r, now);
     return { id: r.id, key };
   }
   const me = r.keys.indexOf(v.key);
   if (me < 0) fail("房间身份无效");
   const other = 1 - me;
   r.seen = now;
+  if (r.over) {
+    // An abandoned tab cannot silently agree to a game minutes later.
+    for (const i of [me, other]) if (now - r.presence[i] > 30000) r.votes[i] = false;
+  }
+  r.presence[me] = now;
+  const offline = now - r.presence[other] > 30000;
   if (r.phase === "playing" && now >= r.until) finish(r, null, now);
   if (v.op === "leave") {
     // A player may return to the lobby before the opponent receives the final score.
-    if (!r.over) r.phase = "closed";
+    if (r.over) {
+      r.left = true;
+      r.votes = [false, false];
+    } else r.phase = "closed";
     return { ok: true };
   }
-  if (v.op === "next" && r.phase === "ended" && !r.over && v.no === r.no) {
+  // Old clients omit the match number. Never replay an old guess or vote in a new match.
+  const current = (v.match ?? 1) === r.match && v.no === r.no;
+  if (v.op === "rematch" && r.over && !r.left && current && typeof v.wanted === "boolean") {
+    r.votes[me] = v.wanted;
+    if (!offline && r.votes.every(Boolean)) startMatch(r, now);
+  }
+  if (v.op === "next" && r.phase === "ended" && !r.over && current) {
     r.ready[me] = true;
     if (r.ready.every(Boolean)) round(r, now);
   }
-  if (r.phase === "playing" && v.no === r.no) {
+  if (r.phase === "playing" && current) {
     if (v.op === "pass" && !r.pass[me]) {
       r.events.push({ player: me, key: null, at: elapsed(r, now) });
       r.pass[me] = true;
       if (r.pass[other]) finish(r, null, now);
     }
     if (v.op === "guess" && !r.pass[me]) {
-      if (!allowed.has(v.guess)) fail("无效道具");
+      if (!r.allowed.has(v.guess) || v.guess[0] !== r.target[0]) fail("这件物品不在本轮题库内");
       const a = r.history[me];
-      if (a.includes(v.guess)) fail("这件道具已经猜过了");
+      if (a.includes(v.guess)) fail("这件物品已经猜过了");
       a.push(v.guess);
       r.events.push({ player: me, key: v.guess, at: elapsed(r, now) });
       if (v.guess === r.target) finish(r, me, now);
-      else if (a.length >= 8) {
+      else if (a.length >= r.rules.tries) {
         r.pass[me] = true;
         if (r.pass[other]) finish(r, null, now);
       }
     }
   }
-  const state = { phase: r.phase, id: r.id, bo: r.bo, score: [r.score[me], r.score[other]], no: r.no };
-  if (r.phase === "ended" || r.phase === "closed") state.replays = replaysFor(r, me);
+  const state = {
+    phase: r.phase,
+    id: r.id,
+    bo: r.bo,
+    rules: r.rules,
+    match: r.match,
+    score: [r.score[me], r.score[other]],
+    no: r.no,
+  };
+  if (r.over)
+    state.rematch = { voted: r.votes[me], otherVoted: r.votes[other], left: !!r.left, offline };
+  const alreadySeen = v.op === "state" && current && v.haveReplay === true;
+  if ((r.phase === "ended" && !alreadySeen) || r.phase === "closed") state.replays = replaysFor(r, me);
   if (["waiting", "closed"].includes(r.phase)) return state;
   Object.assign(state, {
-    history: r.history[me].map((k) => ({ key: k, cells: compare(k, r.target) })),
+    category: r.category,
+    history: r.history[me].map((k) => ({ key: k, cells: compare(k, r.target, r.category) })),
     opponent: r.history[other].length,
-    opponentProgress: r.history[other].map((k) => compare(k, r.target).map((cell) => cell.c)),
+    opponentProgress: r.history[other].map((k) =>
+      compare(k, r.target, r.category).map((cell) => cell.c),
+    ),
     remaining: Math.max(0, r.until - now),
     pass: r.pass[me],
     otherPass: r.pass[other],

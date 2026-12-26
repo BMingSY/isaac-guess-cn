@@ -453,6 +453,19 @@ footer a:hover {
 .trinket .row {
   grid-template-columns: 1.3fr repeat(5, 1fr);
 }
+.duel-items .head,
+.duel-items .row {
+  grid-template-columns: 1.28fr 0.76fr 0.7fr 1.67fr 1.43fr 1.04fr 0.83fr 0.88fr 0.86fr;
+}
+.effect-text {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: left;
+  line-height: 1.4;
+  font-size: 16px;
+  color: #603d32;
+  padding: 2px 3px;
+}
 .head div {
   padding: 4px 0 12px;
   border-bottom: 4px solid var(--ink);
@@ -608,7 +621,7 @@ footer a:hover {
 }
 .move-no {
   color: #653f31;
-  min-width: 14px;
+  min-width: 2ch;
 }
 .piece {
   width: var(--icon);
@@ -622,7 +635,8 @@ footer a:hover {
 }
 .chips {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 3px;
   flex: 1;
 }
@@ -863,12 +877,255 @@ dialog:has(#replay) {
   margin: 12px 0;
   font-size: 17px;
 }
-#setup select {
-  margin-left: 10px;
+#setup:has(#roomBuilder) {
+  width: min(810px, 100% - 32px);
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  padding: 20px 24px;
+  gap: 22px;
+}
+#setup #roomBuilder {
+  min-width: 0;
+  text-align: left;
+  padding: 0;
+}
+.builder-title,
+.rule-line,
+.picker-tools,
+.join-input,
+.votes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#poolCount,
+.picker-tools,
+#mixedTip,
+.rule-summary small {
+  font-size: 16px;
+  color: #593626;
+}
+.room-modes,
+#poolChoices,
+.limits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.room-modes label,
+#poolChoices label {
+  position: relative;
+  cursor: pointer;
+}
+.room-modes input,
+#poolChoices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.room-modes span,
+#poolChoices span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #e2c5a1;
+  border: 2px solid #886144;
+  border-radius: 3px;
+  min-height: 48px;
+  gap: 4px;
+  --icon: 34px;
+}
+.room-modes input:checked + span,
+#poolChoices input:checked + span {
+  background: #76372b;
+  border-color: var(--ink);
+  color: #fff0d2;
+}
+.room-modes input:hover + span,
+#poolChoices input:hover + span {
+  border-color: var(--ink);
+}
+.room-modes input:focus-visible + span,
+#poolChoices input:focus-visible + span {
+  outline: 3px solid white;
+}
+.rule-line select {
+  min-width: 50%;
+}
+#poolPicker {
+  border-block: 2px solid #a88262;
+  margin: 12px 0;
+  padding: 10px 0;
+}
+#poolPicker summary {
+  cursor: pointer;
+  line-height: 1.6;
+}
+#selectedPools {
+  float: right;
+  color: #693626;
+  font-size: 16px;
+}
+#poolChoices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 8px 0 0;
+  gap: 4px;
+}
+#poolChoices span {
+  min-height: 34px;
+  height: 100%;
+  font-size: 15px;
+}
+#setup #clearPools {
+  font-size: 15px;
+  min-height: 28px;
+  padding: 3px 6px;
+  box-shadow: none;
+}
+#mixedTip,
+.rule-summary small {
+  display: block;
+  margin-top: 8px;
+}
+.limits label {
+  font-size: 16px;
+}
+.limits select {
+  width: 100%;
+  margin-top: 5px;
+}
+#poolWarning:not(:empty) {
+  color: var(--red);
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+#setup [data-action="create"] {
+  width: 100%;
+  font-size: 19px;
+  min-height: 42px;
+}
+#setup .join-box {
+  --icon: 78px;
+  margin: 0;
+  border: none;
+  border-left: 2px solid #a88262;
+  padding: 0 0 0 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+.join-input {
+  width: 100%;
+}
+.join-box h2 {
+  margin-top: 6px;
+}
+.rule-summary {
+  text-align: left;
+  border-block: 2px solid #a88262;
+  margin: 16px auto;
+  padding: 10px 0;
+  line-height: 1.65;
+  font-size: 17px;
+}
+#roomRules {
+  color: #5d372a;
+  min-height: 30px;
+  font-size: 16px;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  white-space: nowrap;
+}
+#roomRules span:last-child {
+  border-bottom: 1px dashed #845e47;
+}
+#roomRules b {
+  font-size: 18px;
+  color: var(--red);
+}
+#roomRules:hover,
+.votes button:hover {
+  color: var(--red);
+}
+.votes {
+  font-size: 16px;
+  margin-top: 15px;
+  border-top: 2px solid #a88262;
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.votes button {
+  text-decoration: underline;
+  min-height: 26px;
+}
+#race:has(.move:nth-child(11)) .move,
+#replayTracks:has(.move:nth-child(11)) .move {
+  --icon: 22px;
+  height: 23px;
+}
+@media (max-width: 780px) {
+  #setup:has(#roomBuilder) {
+    width: min(440px, 100% - 24px);
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  #setup .join-box {
+    border-left: 0;
+    border-top: 2px solid #a88262;
+    padding: 12px 0 0;
+  }
+  .join-box > .sprite {
+    display: none;
+  }
+  .in-duel #tools #hearts:has(img:nth-child(9)) img {
+    width: clamp(9px, 2.7vw, 16px);
+  }
+  #roomRules {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 435px) {
+  #roomRules {
+    font-size: 15px;
+    column-gap: 8px;
+  }
+  #setup:has(#roomBuilder) {
+    padding: 12px;
+  }
+  #poolCount,
+  #selectedPools,
+  .rule-summary,
+  .votes {
+    font-size: 15px;
+  }
+  .room-modes span {
+    --icon: 28px;
+    font-size: 16px;
+    gap: 1px;
+    min-height: 40px;
+  }
+  .room-modes,
+  .limits {
+    gap: 5px;
+  }
+  #poolChoices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .limits select {
+    padding-inline: 2px;
+  }
 }
 #joinCode {
-  width: min(195px, 65%);
-  margin-right: 10px;
+  flex: 1;
+  width: 0;
 }
 #finish {
   --icon: 64px;
@@ -1020,12 +1277,25 @@ dialog:has(#atlas) {
   .board:not(:has(.row)) {
     display: none;
   }
+  .in-duel #tools .board {
+    display: block;
+  }
+  .in-duel #tools .board:not(:has(.row)) .head {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .in-duel #head div {
+    font-size: 15px;
+    border-bottom-width: 1px;
+    padding: 3px;
+  }
   .board .row {
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
     margin: 0;
   }
-  .board.trinket .row {
+  .board.trinket .row,
+  .board.duel-items .row {
     grid-template-columns: repeat(3, 1fr);
   }
   .row > div {

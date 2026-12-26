@@ -3,7 +3,8 @@
   const $ = (s) => document.querySelector(s),
     $$ = (s) => [...document.querySelectorAll(s)];
   const { search, byKey, label } = IsaacSearch,
-    { choose, pool, columns, compare, day } = Game;
+    { choose, pool, columns, compare, day, roomPool, roomRules, roomModes, roomFilters, sources } =
+      Game;
   const paths = {
     home: "M1 11 12 1l11 10h-3v11h-6v-7h-4v7H4V11Z",
     book: "M4 2h16v16H6v2h14v2H5l-2-2V4Zm3 3v10h2V5Zm5 1v2h5V6Zm0 4v2h4v-2Z",
@@ -179,20 +180,21 @@
         Game.all.length +
         " 件可猜道具和 " +
         pool("trinket").length +
-        " 件饰品。版本从重生起算。跟班按 Wiki 的跟班标签划分，标签栏只取常见主题，空集显示「无」。</p><p>试试「妈刀」「金选」「lhh」「D6」「C118」。方向键选择，回车提交。可用编号区分同名道具。</p><p>每天北京时间零点换题。自由练习可筛选道具，饰品练习单独计进度，两种练习都可限时。</p><p>双人对战每轮 120 秒，先猜中的玩家得分，平局重赛。左边是你的进度，右边只显示对手的颜色格。每轮结束后可回放双方的猜测，战绩里能重看最近一场。</p>",
+        " 件饰品。版本从重生起算。跟班按 Wiki 的跟班标签划分，标签栏只取常见主题，空集显示「无」。</p><p>试试「妈刀」「金选」「lhh」「D6」「C118」。方向键选择，回车提交。可用编号区分同名道具。</p><p>每天北京时间零点换题。自由练习可筛选道具，饰品练习单独计进度，两种练习都可限时。</p><p>双人对战由房主选择题库、赛制、机会和限时。先猜中得分，平局重赛。右侧只显示对手的颜色格，结算后可回放。整场结束后双方都点「再来一局」即可原房间再战。</p><p>混池每轮开局公布类别，道具和饰品各占一半概率。道具多看品质、道具池和效果，饰品多看效果和触发条件。效果和触发条件按主要特征分组，绿色表示整组相同，橙色表示有重合。可以空格分隔关键词搜索，例如「受伤 硬币」。</p>",
     );
   }
   function catalog() {
     modal(
       '<h2>物品图鉴</h2><div class="finder"><select id="scope" aria-label="图鉴分类">' +
         '<option value="all">道具</option><option value="trinket">饰品</option></select>' +
-        '<input type="search" id="lookup" placeholder="名称、别称、拼音或编号" aria-label="搜索图鉴"></div>' +
+        '<input type="search" id="lookup" placeholder="名称、效果、拼音或编号" aria-label="搜索图鉴"></div>' +
         '<div id="atlas"></div><div class="pager"><button id="earlier">上一页</button>' +
         '<span id="page" aria-live="polite"></span><button id="later">下一页</button></div>',
     );
     const field = $("#lookup"),
       scope = $("#scope");
-    if (mode === "trinket") scope.value = "trinket";
+    if (mode === "trinket" || (mode === "room" && (room?.category || room?.rules.mode) === "trinket"))
+      scope.value = "trinket";
     let page = 0;
     const size = 20;
     function show(offset) {
@@ -211,7 +213,7 @@
               '<a href="https://isaac.huijiwiki.com/wiki/' +
               x.key.toUpperCase() +
               '" target="_blank" rel="noreferrer" title="' +
-              esc([label(x), x.en, ...x.alt].join(" · ")) +
+              esc([label(x), x.en, ...x.alt, x.effect].join(" · ")) +
               '">' +
               ItemIcons.slot(x.key) +
               "<span>" +
@@ -251,32 +253,54 @@
       " · #" +
       x.id +
       " ↗</a><p>" +
-      esc(x.quote) +
+      esc(mode === "room" ? x.effect : x.quote) +
       '</p></div><div class="row-end">' +
       action +
       "</div>"
     );
   }
   const colorName = { no: "不匹配", yes: "匹配", near: "接近" };
+  function voteButton({ voted, left, offline }) {
+    if (left) return '<button class="gold" data-action="leave">返回大厅</button>';
+    return `<button class="${voted ? "muted-btn" : "gold"}" data-action="rematch"
+      aria-pressed="${voted}" ${offline && !voted ? "disabled" : ""}>${voted ? "取消再战" : "再来一局"}</button>`;
+  }
+  function voteStatus({ voted, otherVoted, left, offline }) {
+    if (left) return '<div class="votes" role="status">对方已离开房间</div>';
+    const message = offline
+      ? "对方暂时离线"
+      : voted
+        ? "等待对手同意"
+        : otherVoted
+          ? "对手想再来一局"
+          : "双方同意即可再战";
+    return `<div class="votes"><span role="status">${Number(voted) + Number(otherVoted)} / 2 · ${message}</span>
+      <button data-action="leave">返回大厅</button></div>`;
+  }
   const headHTML = (heads) => heads.map((s) => "<div>" + s + "</div>").join("");
-  function rowHTML(row, heads) {
+  function rowHTML(row, heads, showEffect) {
     const cells = row.cells.map(
       ({ c, v }, i) =>
-        `<div data-head="${heads[i]}" class="${c}" aria-label="${heads[i]} ${colorName[c]} ${esc(v)}">` +
+        `<div data-head="${heads[i].replace("名长度", "长度")}" class="${c}" aria-label="${heads[i]} ${colorName[c]} ${esc(v)}">` +
         (i === 0 ? ItemIcons.slot(row.key) : "") +
         esc(v) +
         "</div>",
     );
-    return '<div class="row">' + cells.join("") + "</div>";
+    const effect = showEffect ? `<p class="effect-text">${esc(byKey.get(row.key).effect)}</p>` : "";
+    return `<div class="row">${cells.join("")}${effect}</div>`;
+  }
+  function styleBoard(el, group) {
+    el.classList.toggle("trinket", group === "t" || group === "trinket");
+    el.classList.toggle("duel-items", group === "item");
   }
   function board(history, group, tries) {
     const heads = columns(group);
-    $("#tools .board").classList.toggle("trinket", group === "t");
+    styleBoard($("#tools .board"), group);
     $("#head").innerHTML = headHTML(heads);
     $("#history").innerHTML = history
       .slice()
       .reverse()
-      .map((row) => rowHTML(row, heads))
+      .map((row) => rowHTML(row, heads, mode === "room"))
       .join("");
     $("#hearts").innerHTML = Array.from({ length: tries }, (_, i) =>
       heart(i < tries - history.length),
@@ -285,8 +309,8 @@
   }
   const sides = ["我方", "对手"];
   const colorsOf = (cells) => cells.map((cell) => cell.c);
-  function tracksHTML(tracks, passed, current) {
-    const heads = columns("c");
+  function tracksHTML(tracks, passed, { mode = "c", tries = 8 }, current) {
+    const heads = columns(mode);
     function move(row, i) {
       const name = !row ? "未猜" : row.key ? label(byKey.get(row.key)) : "已隐藏";
       const description = row ? row.colors.map((c, j) => heads[j] + colorName[c]).join("，") : "";
@@ -307,8 +331,8 @@
         .map(
           (rows, player) =>
             `<section class="track"><div class="track-label"><b>${sides[player]}</b>` +
-            `<span>${passed[player] ? "已结束　" : ""}${rows.length} / 8</span></div>` +
-            Array.from({ length: 8 }, (_, i) => move(rows[i], i)).join("") +
+            `<span>${passed[player] ? "已结束　" : ""}${rows.length} / ${tries}</span></div>` +
+            Array.from({ length: tries }, (_, i) => move(rows[i], i)).join("") +
             "</section>",
         )
         .join("") +
@@ -318,7 +342,12 @@
   function replayTracks(round, step = round.events.length) {
     const tracks = [[], []];
     round.events.slice(0, step).forEach(({ player, key }, i) => {
-      if (key) tracks[player].push({ key, colors: colorsOf(compare(key, round.answer)), step: i + 1 });
+      if (key)
+        tracks[player].push({
+          key,
+          colors: colorsOf(compare(key, round.answer, round.mode)),
+          step: i + 1,
+        });
     });
     return tracks;
   }
@@ -331,16 +360,19 @@
           room.opponentProgress.map((colors) => ({ colors })),
         ];
     const tip = !ended
-      ? "对手道具已隐藏，本轮结束后揭晓"
+      ? "对手猜测已隐藏，本轮结束后揭晓"
       : tracks.some((rows) => rows.length)
         ? "点击任意一猜，回看当时的线索"
         : "本轮双方都没有提交猜测";
     $("#race").innerHTML =
-      tracksHTML(tracks, ended ? [] : [room.pass, room.otherPass]) + `<p class="race-tip">${tip}</p>`;
+      tracksHTML(tracks, ended ? [] : [room.pass, room.otherPass], {
+        mode: room.category,
+        tries: room.rules.tries,
+      }) + `<p class="race-tip">${tip}</p>`;
   }
   function recentReplay() {
     return read("replay", []).length
-      ? '<button class="muted-btn recent" data-action="recent">回放最近一场</button>'
+      ? '<button class="muted-btn recent" data-action="recent">回放最近对战</button>'
       : "";
   }
   let replayTimer;
@@ -352,10 +384,11 @@
   function replay(rounds, startAt) {
     if (!rounds?.length) return;
     const outcome = (r) => (r.winner === null ? "平局" : sides[r.winner] + "获胜");
+    const multiple = rounds.at(-1).match > 1;
     const options = rounds
       .map(
         (r, i) =>
-          `<option value="${i}">第 ${esc(r.no)} 轮 · ${r.winner === null ? "平" : r.winner === 0 ? "胜" : "负"}</option>`,
+          `<option value="${i}">${multiple ? esc(r.match) + "场 " : "第"}${esc(r.no)}轮 · ${r.winner === null ? "平" : r.winner === 0 ? "胜" : "负"}</option>`,
       )
       .join("");
     modal(`<section id="replay">
@@ -388,7 +421,7 @@
       slider.value = step;
       slider.disabled = !total;
       $("#position").textContent = step + " / " + total;
-      $("#replayTracks").innerHTML = tracksHTML(replayTracks(round, step), [], step);
+      $("#replayTracks").innerHTML = tracksHTML(replayTracks(round, step), [], round, step);
       const e = round.events[step - 1];
       const sec = Math.floor((e?.at ?? (total ? 0 : round.duration)) / 1000);
       const time = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
@@ -398,12 +431,12 @@
           ? "本轮开始"
           : sides[e.player] + (e.key ? "猜了 " + label(byKey.get(e.key)) : "放弃了本轮");
       $("#eventText").textContent = time + "　" + text;
-      const heads = columns("c");
+      const heads = columns(round.mode || "c");
       $("#detail").innerHTML = e?.key
         ? '<div class="head">' +
           headHTML(heads) +
           "</div>" +
-          rowHTML({ key: e.key, cells: compare(e.key, round.answer) }, heads)
+          rowHTML({ key: e.key, cells: compare(e.key, round.answer, round.mode) }, heads, !!round.mode)
         : "";
     }
     function start() {
@@ -413,10 +446,13 @@
     }
     function loadRound(at) {
       round = rounds[select.selectedIndex];
+      styleBoard($("#detail"), round.mode);
       total = round.events.length;
       slider.max = total;
       $("#replayAnswer").innerHTML =
-        "<span>本轮答案 " +
+        "<span>本轮" +
+        (roomModes[round.mode] || "") +
+        "答案 " +
         ItemIcons.slot(round.answer) +
         esc(label(byKey.get(round.answer))) +
         "</span><b>" +
@@ -460,7 +496,9 @@
       info.title +
       "</b><small>" +
       (multi
-        ? "每轮 120 秒"
+        ? room
+          ? roomModes[room.rules.mode] + " · " + room.rules.seconds + " 秒"
+          : "自选规则"
         : practice
           ? pool(s.filter).length + " 件"
           : daily.date.replaceAll("-", ".")) +
@@ -488,6 +526,7 @@
     $(".health").hidden = lobby;
     $("#tools").hidden = lobby;
     $("#duel").hidden = !racing;
+    $("#roomRules").hidden = !racing;
     if (lobby) {
       lobbyView();
       return;
@@ -507,6 +546,9 @@
     if (multi) {
       end = room.phase === "ended" || room.pass;
       history = room.history;
+      trinket = room.category === "trinket";
+      $("#roomRules").innerHTML =
+        `<b>本轮${roomModes[room.category]}</b><span>${roomPool(room.rules, room.category).length}件 · 第${room.match}场</span><span>查看规则</span>`;
       raceView();
       $("#duel").innerHTML =
         `<span>BO${room.bo} · 第${room.no}轮</span>` +
@@ -518,20 +560,21 @@
             ? "赢得比赛！"
             : "本场落败"
           : room.result;
-        $("#finish").innerHTML = answerHTML(
-          room.answer,
-          result,
-          '<button class="muted-btn" data-action="replay">对局回放</button>' +
-            (room.over
-              ? '<button class="gold" data-action="leave">返回大厅</button>'
-              : '<button class="gold" data-action="next" ' +
-                (room.ready ? "disabled" : "") +
-                ">" +
-                (room.ready ? "等待对手" : "准备下一轮") +
-                "</button>"),
-        );
+        $("#finish").innerHTML =
+          answerHTML(
+            room.answer,
+            result,
+            '<button class="muted-btn" data-action="replay">对局回放</button>' +
+              (room.over
+                ? voteButton(room.rematch)
+                : '<button class="gold" data-action="next" ' +
+                  (room.ready ? "disabled" : "") +
+                  ">" +
+                  (room.ready ? "等待对手" : "准备下一轮") +
+                  "</button>"),
+          ) + (room.over ? voteStatus(room.rematch) : "");
       } else if (room.pass) $("#finish").textContent = "本轮机会已用完或已放弃，等待对手完成。";
-      board(history, "c", 8);
+      board(history, room.category, room.rules.tries);
     } else {
       end = s.end;
       trinket = s.filter === "trinket";
@@ -564,20 +607,26 @@
     $('[data-action="hint"]').disabled = s.hint >= 2;
     $("#finish").hidden = !end;
     $("#support").hidden = $("#form").hidden = !!end;
-    $q.placeholder = trinket ? "输入饰品名、别称、拼音或编号…" : "输入道具名、别称、拼音或编号…";
+    $q.placeholder = `${trinket ? "饰品" : "道具"}名、效果、拼音或编号…`;
     const examples = trinket
-      ? ["口水币", "回形针", "T12"]
+      ? ["受伤", "回形针", "T12"]
       : practice && s.filter === "active"
         ? ["D6", "圣经", "R键"]
         : practice && s.filter === "four"
           ? ["妈刀", "圣心", "D6"]
-          : ["妈刀", "金选", "D6"];
-    const candidates = new Set(pool(multi ? "all" : s.filter));
-    $("#example").innerHTML = examples
-      .map((t) => {
-        const x = search(t, trinket ? "t" : "c").find((x) => candidates.has(x));
-        return x ? '<button data-example="' + t + '">' + ItemIcons.slot(x.key) + t + "</button>" : "";
-      })
+          : [multi ? "激光" : "妈刀", "金选", "D6"];
+    const candidates = new Set(multi ? roomPool(room.rules, room.category) : pool(s.filter));
+    const picks = new Map();
+    for (const t of examples) {
+      const x = search(t, trinket ? "t" : "c", byKey.size).find((x) => candidates.has(x));
+      if (x) picks.set(x.key, t);
+    }
+    for (const x of candidates) {
+      if (picks.size >= 3) break;
+      if (!picks.has(x.key)) picks.set(x.key, x.key.toUpperCase());
+    }
+    $("#example").innerHTML = [...picks]
+      .map(([key, t]) => `<button data-example="${t}">${ItemIcons.slot(key)}${t}</button>`)
       .join("");
     if (end) $("#left").textContent = multi ? "本轮已完成" : s.end === "win" ? "挑战成功" : "挑战结束";
     tick();
@@ -661,9 +710,10 @@
       dismiss();
       return;
     }
-    const filter = mode === "room" ? "all" : state().filter;
-    const allowed = new Set(pool(filter));
-    showing = search(raw, filter === "trinket" ? "t" : "c", 909)
+    const multi = mode === "room";
+    const filter = multi ? room.category : state().filter;
+    const allowed = new Set(multi ? roomPool(room.rules, room.category) : pool(filter));
+    showing = search(raw, filter === "trinket" ? "t" : "c", byKey.size)
       .filter((x) => allowed.has(x))
       .slice(0, 40);
     active = 0;
@@ -685,12 +735,12 @@
               esc(label(x)) +
               (a ? "<small>（" + esc(a) + "）</small>" : "") +
               "<em>" +
-              esc(x.en) +
+              esc(multi ? x.effect : x.en) +
               "</em></span></button>"
             );
           })
           .join("")
-      : "<p>当前题库没有匹配项，试试其他名字或编号。</p>";
+      : "<p>当前题库没有匹配项，试试其他名称、效果或编号。</p>";
     results.hidden = false;
     results.scrollTop = 0;
     $q.setAttribute("aria-expanded", "true");
@@ -835,10 +885,7 @@
       );
       return;
     }
-    if (session) {
-      clearRoom();
-      render();
-    }
+    if (session) await leave();
     await request("join", { id });
   }
   window.addEventListener("popstate", () => {
@@ -861,6 +908,111 @@
         $("dialog").addEventListener("close", render, { once: true });
       } else newFree();
     };
+  const mixedTip = "开局公布类别，道具、饰品各 50%。筛选只对道具生效。";
+  let draft = { ...Game.defaultRules, bo: 3 };
+  function poolCount(rules) {
+    const items = roomPool(rules);
+    if (rules.mode !== "mixed") return items.length + " 件" + roomModes[rules.mode];
+    const count = items.filter((x) => x.key[0] === "c").length;
+    return `${count} 道具 + ${items.length - count} 饰品`;
+  }
+  function ruleSummary({ bo, rules }) {
+    const { mode, filter, pools, seconds, tries } = rules;
+    return `<div class="rule-summary">
+      <b>BO${bo}　·　每轮 ${seconds} 秒　·　${tries} 次机会</b>
+      <div>${roomModes[mode]}　·　${poolCount(rules)}</div>
+      ${mode === "trinket" ? "" : `<div>${roomFilters[filter]} · ${pools.length ? pools.map(esc).join("、") : "不限道具池"}</div>`}
+      ${mode === "mixed" ? `<small>${mixedTip}</small>` : ""}
+      <small>可按效果搜索，多个关键词用空格分隔。效果${mode === "item" ? "" : "和触发条件"}部分相同显示橙色，完全相同显示绿色。</small>
+    </div>`;
+  }
+  function readSetup() {
+    return {
+      mode: $('#roomBuilder input[name="mode"]:checked').value,
+      filter: $("#roomFilter").value,
+      pools: $$("#poolChoices input:checked").map((input) => input.value),
+      seconds: +$("#roomSeconds").value,
+      tries: +$("#roomTries").value,
+    };
+  }
+  function updateSetup() {
+    const rules = readSetup();
+    draft = { ...rules, bo: +$("#bo").value };
+    $("#itemOptions").hidden = rules.mode === "trinket";
+    $("#mixedTip").hidden = rules.mode !== "mixed";
+    $("#poolCount").textContent = poolCount(rules);
+    const chosen = rules.pools;
+    $("#selectedPools").textContent =
+      chosen.length > 2 ? "已选 " + chosen.length + " 个池" : chosen.join("、") || "不限 · 可多选";
+    $("#clearPools").disabled = !chosen.length;
+    let warning = "";
+    try {
+      roomRules(rules);
+    } catch (e) {
+      warning = e.message;
+    }
+    $("#poolWarning").textContent = warning;
+    $('[data-action="create"]').disabled = !!warning;
+  }
+  function builder(box) {
+    const options = (values, current, format) =>
+      values
+        .map(
+          (value) =>
+            `<option value="${value}" ${current === value ? "selected" : ""}>${format(value)}</option>`,
+        )
+        .join("");
+    const icons = { item: "c114", trinket: "t19", mixed: "c105" };
+    box.innerHTML = `<div id="roomBuilder">
+      <div class="builder-title"><h2>创建房间</h2><output id="poolCount"></output></div>
+      <div class="room-modes" role="radiogroup" aria-label="房间题库">
+      ${Object.entries(roomModes)
+        .map(
+          ([value, name]) =>
+            `<label><input type="radio" name="mode" value="${value}" ${draft.mode === value ? "checked" : ""}>
+        <span>${ItemIcons.slot(icons[value])}${name}</span></label>`,
+        )
+        .join("")}
+      </div>
+      <div id="itemOptions">
+        <label class="rule-line">道具范围<select id="roomFilter">
+          ${options(Object.keys(roomFilters), draft.filter, (k) => roomFilters[k])}
+        </select></label>
+        <details id="poolPicker">
+          <summary>道具池 <span id="selectedPools"></span></summary>
+          <div class="picker-tools">来自任一选中池即可<button id="clearPools">清空选择</button></div>
+          <div id="poolChoices">${sources
+            .map(
+              (p) =>
+                `<label><input type="checkbox" value="${p}" ${draft.pools.includes(p) ? "checked" : ""}><span>${p}</span></label>`,
+            )
+            .join("")}</div>
+        </details>
+      </div>
+      <small id="mixedTip">${mixedTip}</small>
+      <div class="limits">
+        <label>赛制<select id="bo">${options([1, 3, 5, 7], draft.bo, (n) => "BO" + n)}</select></label>
+        <label>每轮限时<select id="roomSeconds">${options(Game.durations, draft.seconds, (n) => n + " 秒")}</select></label>
+        <label>猜测机会<select id="roomTries">${options(Game.attempts, draft.tries, (n) => n + " 次")}</select></label>
+      </div>
+      <div id="poolWarning" role="alert"></div>
+      <button class="gold" data-action="create">创建房间</button>
+    </div>
+    <div class="join-box">
+      ${ItemIcons.slot("c388")}
+      <h2>加入房间</h2>
+      <p>直接打开好友的邀请链接，<br>或在这里粘贴链接、输入房间码。</p>
+      <div class="join-input"><input id="joinCode" placeholder="链接或六位房间码" aria-label="邀请链接或房间码" autocomplete="off">
+        <button class="gold" data-action="join">加入</button></div>
+      ${recentReplay()}
+    </div>`;
+    $("#roomBuilder").onchange = updateSetup;
+    $("#clearPools").onclick = () => {
+      for (const input of $$("#poolChoices input")) input.checked = false;
+      updateSetup();
+    };
+    updateSetup();
+  }
   function lobbyView() {
     const box = $("#setup");
     if ((busy || session) && !room) {
@@ -872,7 +1024,9 @@
       box.innerHTML =
         "<div><h2>房间码　" +
         room.id +
-        "</h2><p>" +
+        "</h2>" +
+        ruleSummary(room) +
+        "<p>" +
         invite +
         '</p></div><div><button class="gold" data-action="share">复制邀请链接</button> <button data-action="leave">关闭房间</button></div>';
     } else if (room?.phase === "closed")
@@ -881,11 +1035,8 @@
     else if (location.protocol === "file:")
       box.innerHTML =
         '<div><h2>开启双人模式</h2><p>在项目目录双击 play.cmd，或运行 node server.cjs，然后从本机地址进入。单人模式可以离线游玩。</p></div><div><button class="gold" data-mode="free">先练一局</button></div>';
-    else
-      box.innerHTML =
-        '<div><h2>创建房间</h2><p>建房后复制邀请链接，好友打开即开局。</p><button class="gold" data-action="create">创建房间</button><select aria-label="赛制" id="bo"><option value="1">BO1</option><option value="3" selected>BO3</option><option value="5">BO5</option><option value="7">BO7</option></select></div><div><h2>加入房间</h2><p>直接打开邀请链接，或在这里粘贴。</p><input id="joinCode" placeholder="链接或六位房间码" aria-label="邀请链接或房间码" autocomplete="off"><button class="gold" data-action="join">加入</button></div>';
-    if ((!busy && !session) || room?.phase === "closed")
-      box.insertAdjacentHTML("beforeend", recentReplay());
+    else builder(box);
+    if (room?.phase === "closed") box.insertAdjacentHTML("beforeend", recentReplay());
   }
   let pollBusy = false;
   async function post(v) {
@@ -914,7 +1065,14 @@
     if (op === "join" || op === "create") lobbyView();
     const version = ++roomVersion;
     try {
-      let data = await post({ ...session, no: room?.no, op, ...extra });
+      let data = await post({
+        ...session,
+        match: room?.match,
+        no: room?.no,
+        haveReplay: poll && room?.phase === "ended",
+        op,
+        ...extra,
+      });
       if (version !== roomVersion) return;
       if (op === "create" || op === "join") {
         session = data;
@@ -923,13 +1081,16 @@
         data = await post({ ...session, op: "state" });
         if (version !== roomVersion) return;
       }
+      if (data.phase === "ended" && !data.replays) data.replays = room.replays;
       const stamp = JSON.stringify({ ...data, remaining: null });
       const changed = stamp !== lastRoom;
-      if (data.no !== room?.no || room?.phase !== data.phase) resetInput();
-      if (changed && data.replays?.length) save("replay", data.replays);
-      if (data.phase === "playing" && data.no !== room?.no && $("dialog").open) $("dialog").close();
-      if (data.over && !room?.over && !session.scored) {
-        session.scored = true;
+      const newRound = data.match !== room?.match || data.no !== room?.no;
+      if (newRound || room?.phase !== data.phase) resetInput();
+      if (data.replays?.length && (newRound || data.phase !== room?.phase))
+        save("replay", data.replays);
+      if (data.phase === "playing" && newRound && $("dialog").open) $("dialog").close();
+      if (data.over && session.scored !== data.match) {
+        session.scored = data.match;
         save("session", session, sessionStorage);
         save("matches", [...read("matches", []), data.score[0] > data.score[1]].slice(-500));
       }
@@ -938,7 +1099,7 @@
       if (changed) render();
     } catch (e) {
       if (version !== roomVersion) return;
-      if (/不存在|无效|已过期/.test(e.message) && session) {
+      if (/不存在|房间身份无效|已过期/.test(e.message) && session) {
         clearRoom();
         render();
       }
@@ -958,7 +1119,8 @@
     if (prev) await post({ ...prev, op: "leave" }).catch(() => {});
   }
   setInterval(() => {
-    if (mode === "room" && session && room?.phase !== "closed" && !room?.over) request("state");
+    if (mode === "room" && session && room?.phase !== "closed" && !room?.rematch?.left)
+      request("state");
   }, 900);
   async function copy(s, invite = false) {
     try {
@@ -1068,7 +1230,13 @@
         copy(location.origin + location.pathname + "#room/" + room.id, true);
         break;
       case "create":
-        request("create", { bo: +$("#bo").value });
+        request("create", { bo: +$("#bo").value, rules: roomRules(readSetup()) });
+        break;
+      case "rules":
+        modal("<h2>房间规则</h2>" + ruleSummary(room));
+        break;
+      case "rematch":
+        request("rematch", { wanted: !room.rematch.voted });
         break;
       case "join": {
         const id = roomCode($("#joinCode").value);

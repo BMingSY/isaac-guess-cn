@@ -11,6 +11,20 @@ function get(file, url = wikiBase + file) {
   return execFileSync("curl", ["--fail", "-LsS", url], { encoding: "utf8", maxBuffer: 3e6 });
 }
 const wiki = JSON.parse(get("huiji-item.169621.json")).document.data;
+const effectTags = site && require("./effect-tags.json");
+const wikiNames = new Map(wiki.map(([key, name]) => [key, name]));
+function effectText(text) {
+  // Expand the Wiki's inline item, room, character and stage references for offline use.
+  return text
+    .replace(/\{\{[^|}]+\|([^}]+)\}\}/g, (_, value) => {
+      if (!value.startsWith("ID=")) return value;
+      const name = wikiNames.get(value.slice(3));
+      if (!name) throw Error("未知效果引用 " + value);
+      return name;
+    })
+    .replaceAll("[[", "")
+    .replaceAll("]]", "");
+}
 const keywords = new Map(
   JSON.parse(get("huiji-item-keywords.169298.json")).document.data.map((r) => [r[0], r]),
 );
@@ -91,6 +105,12 @@ for (const r of wiki) {
   const item = { key, id, zh, en, alt, py, initials, quote };
   if (site) {
     const tags = (r[20] || r[9] || "").split(" ");
+    const [effects, triggers] = effectTags[key] || [];
+    if (!effects?.length || (key.startsWith("t") && !triggers?.length) || !r[14])
+      throw Error("缺少效果线索 " + key);
+    item.effect = effectText(r[14]);
+    item.effects = effects;
+    if (triggers) item.triggers = triggers;
     item.ver = r[15].replace("†", "+");
     item.unlock = r[13] > 0;
     if (key[0] === "c") {

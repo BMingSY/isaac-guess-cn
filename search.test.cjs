@@ -20,10 +20,16 @@ for (const [q, k] of Object.entries({
   liuhuanghuo: "c118",
   口水币: "t1",
   T1: "t1",
+  "受伤 硬币": "t1",
+  "硬币 受伤": "t1",
+  "红心 捡硬币": "t49",
   D6: "c105",
   "<3": "c15",
 }))
   assert.equal(search(q, k[0])[0]?.key, k, q);
+assert(!search("T1", "c").length);
+assert(!search("C1", "t").length);
+assert(search("蓄力 激光", "c").some((x) => x.key === "c118"));
 for (const x of list) {
   const s = x.key[0];
   assert.equal(search(x.key, s)[0]?.key, x.key);

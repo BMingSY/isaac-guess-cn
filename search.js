@@ -7,6 +7,9 @@
       .replace(/[\s.·'’"“”\-_#()!！：:]/gu, "");
   const list = globalThis.IsaacCatalog;
   const byKey = new Map(list.map((x) => [x.key, x]));
+  const effectIndex = new Map(
+    list.map((x) => [x, [x.effect, ...(x.effects || []), ...(x.triggers || [])].map(norm)]),
+  );
   const index = new Map(
     list.map((x) => [
       x,
@@ -14,9 +17,15 @@
     ]),
   );
   function search(text, scope = "c", limit = 30, allowAliases = true) {
-    let q = norm(text);
+    const q = norm(text);
     if (!q) return [];
     const numeric = /^([ct]?)(\d+)$/.exec(q);
+    const words = numeric
+      ? []
+      : String(text)
+          .split(/[\s,，+]+/u)
+          .map(norm)
+          .filter(Boolean);
     const hits = [];
     for (const x of list) {
       if (scope && x.key[0] !== scope) continue;
@@ -29,6 +38,11 @@
           if (at < 0) continue;
           score = Math.min(score, (term === q ? 1 : at === 0 ? 6 : 11) + g);
         }
+      }
+      // Prefer names and aliases. All effect keywords must match the same item.
+      if (score === 99 && words.length) {
+        const effects = effectIndex.get(x);
+        if (words.every((word) => effects.some((term) => term.includes(word)))) score = 20;
       }
       if (score < 99) hits.push({ x, score });
     }
