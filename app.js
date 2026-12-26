@@ -5,14 +5,11 @@
   const { search, byKey, label } = IsaacSearch,
     { choose, pool, columns, compare, day } = Game;
   const paths = {
-    icons:
-      "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 17l5-5 4 4 4-6 5 6M10 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
-    calendar: "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5",
-    dice: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M7 7h.5M7 17h.5M12 12h.5M17 7h.5M17 17h.5",
-    swords: "M3 3l4 1 12 12-3 3L4 7zM14 20l6-6M18 18l3 3M14 7l3-3 4-1-1 4-3 3M4 14l6 6M3 21l6-6",
-    stats: "M4 20v-8h3v8H4zm7 0V4h3v16h-3zm7 0V9h3v11h-3z",
-    help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01",
-    search: "M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 1 1 15 0M16 16l5 5",
+    home: "M1 11 12 1l11 10h-3v11h-6v-7h-4v7H4V11Z",
+    book: "M4 2h16v16H6v2h14v2H5l-2-2V4Zm3 3v10h2V5Zm5 1v2h5V6Zm0 4v2h4v-2Z",
+    stats: "M2 9h5v13H2zm8-7h5v20h-5zm8 11h5v9h-5z",
+    help: "M9 1h6v1h3v2h2v2h2v3h1v6h-1v3h-2v2h-2v2h-3v1H9v-1H6v-2H4v-2H2v-3H1V9h1V6h2V4h2V2h3Zm0 4v1H7v4h3V8h4v2h-2v1h-2v4h4v-2h2v-2h1V7h-1V6h-2V5Zm1 12v3h4v-3Z",
+    arrow: "M2 10h2V8h2V6h2V4h2V2h2v7h11v6H12v7h-2v-2H8v-2H6v-2H4v-2H2Z",
     hint: "M9 17h6c0-4 4-4 4-9a7 7 0 0 0-14 0c0 5 4 5 4 9m0 3h6m-5 2h4",
     enter: "M20 5v10H4m6-6-6 6 6 6",
     flag: "M5 21V4c6-5 9 4 15 0v10c-6 4-9-5-15 0",
@@ -56,11 +53,40 @@
   let daily = read("daily", null);
   if (!daily || daily.date !== day() || !byKey.has(daily.key)) daily = solo("all", 8, 0, day());
   let free = read("free", null);
+  let trinkets = read("trinket", null);
+  if (free?.filter === "trinket") {
+    // Move a practice round from the previous version to its own menu entry.
+    if (!trinkets) {
+      trinkets = free;
+      save("trinket", trinkets);
+    }
+    free = null;
+  }
   if (!free || !byKey.has(free.key)) free = solo();
+  if (!trinkets || !byKey.has(trinkets.key)) trinkets = solo("trinket");
+  const modes = {
+    daily: { title: "每日挑战", item: "c105", buddy: "c8" },
+    trinket: { title: "饰品练习", item: "t1", buddy: "c67" },
+    free: { title: "自由练习", item: "c489", buddy: "c390" },
+    room: { title: "双人对战", item: "c579", buddy: "c100" },
+  };
+  const order = Object.keys(modes);
+  const route = () => (order.includes(location.hash.slice(1)) ? location.hash.slice(1) : "menu");
   let session = read("session", null, sessionStorage),
     room = null,
-    mode = session ? "room" : read("mode", "daily");
-  if (!["daily", "free", "room"].includes(mode)) mode = "daily";
+    mode = session ? "room" : route();
+  $("#choices").innerHTML = order
+    .map(
+      (k) =>
+        '<button class="paper" data-mode="' +
+        k +
+        '">' +
+        ItemIcons.slot(modes[k].item) +
+        "<span>" +
+        modes[k].title +
+        "</span></button>",
+    )
+    .join("");
   let timer,
     confirmAction,
     busy = false,
@@ -69,7 +95,7 @@
     showing = [],
     active = 0,
     ime = false;
-  const state = () => (mode === "daily" ? daily : free);
+  const state = () => (mode === "daily" ? daily : mode === "trinket" ? trinkets : free);
   const $q = $("#q"),
     results = $("#results");
   function toast(s) {
@@ -81,6 +107,9 @@
   function modal(s, ok) {
     confirmAction = ok;
     $("#modal").innerHTML = s;
+    const title = $("#modal h2");
+    if (title) title.id = "dialog-title";
+    $("dialog").scrollTop = 0;
     if (!$("dialog").open) $("dialog").showModal();
   }
   function confirm(title, body, ok, caption = "确定") {
@@ -119,10 +148,11 @@
               "<p>" +
               esc(x.date) +
               "　" +
-              (x.daily ? "每日" : "练习") +
+              (x.daily ? "每日" : x.key.startsWith("t") ? "饰品" : "练习") +
               "　" +
               (x.win ? "✓ " + x.n + " 次" : "未猜中") +
               "　" +
+              ItemIcons.slot(x.key) +
               esc(byKey.get(x.key)?.zh) +
               "</p>",
           )
@@ -131,22 +161,64 @@
   }
   function help() {
     modal(
-      "<h2>怎么玩</h2><p>先猜一件物品，每次提交后按颜色缩小范围。<b>绿色</b>完全匹配，<b>黄色</b>表示接近或部分相同，灰色表示不同。</p><p>↑ 表示答案更大或版本更晚，↓ 则相反。品质、版本、字数相差 1，编号相差 25 以内算接近。道具池和标签会比较整组内容。</p><p>题库按灰机 Wiki 忏悔+数据整理，含 " +
+      "<h2>怎么玩</h2><p>先猜一件物品，每次提交后按颜色缩小范围。<b>绿色</b>完全匹配，<b>橙色</b>表示接近或部分相同，红色表示不同。</p><p>↑ 表示答案更大或版本更晚，↓ 则相反。品质、版本、字数相差 1，编号相差 25 以内算接近。道具池和标签会比较整组内容。</p><p>题库按灰机 Wiki 忏悔+数据整理，含 " +
         Game.all.length +
         " 件可猜道具和 " +
         pool("trinket").length +
-        " 件饰品。版本从重生起算。跟班按 Wiki 的跟班标签划分，标签栏只取常见主题，空集显示「无」。</p><p>试试「妈刀」「金选」「lhh」「D6」「C118」。方向键选择，回车提交。可用编号区分同名道具。</p><p>每天北京时间零点换题。自由练习可以筛选题库和限时。双人对战每轮 120 秒，先猜中的玩家得分，双方都没猜中则重赛。</p>",
+        " 件饰品。版本从重生起算。跟班按 Wiki 的跟班标签划分，标签栏只取常见主题，空集显示「无」。</p><p>试试「妈刀」「金选」「lhh」「D6」「C118」。方向键选择，回车提交。可用编号区分同名道具。</p><p>每天北京时间零点换题。自由练习可筛选道具，饰品练习单独计进度，两种练习都可限时。双人对战每轮 120 秒，先猜中的玩家得分，双方都没猜中则重赛。</p>",
     );
+  }
+  function catalog() {
+    modal(
+      '<h2>物品图鉴</h2><div class="finder"><select id="scope" aria-label="图鉴分类">' +
+        '<option value="all">道具</option><option value="trinket">饰品</option></select>' +
+        '<input type="search" id="lookup" placeholder="名称、别称、拼音或编号" aria-label="搜索图鉴"></div>' +
+        '<div id="atlas"></div><div class="pager"><button id="earlier">上一页</button>' +
+        '<span id="page" aria-live="polite"></span><button id="later">下一页</button></div>',
+    );
+    const field = $("#lookup"),
+      scope = $("#scope");
+    if (mode === "trinket") scope.value = "trinket";
+    let page = 0;
+    const size = 20;
+    function show(offset) {
+      const items = pool(scope.value);
+      const allowed = new Set(items);
+      const matches = field.value.trim()
+        ? search(field.value, scope.value === "trinket" ? "t" : "c", 909).filter((x) => allowed.has(x))
+        : items;
+      const pages = Math.ceil(matches.length / size);
+      page = offset ? Math.max(0, Math.min(pages - 1, page + offset)) : 0;
+      $("#atlas").innerHTML =
+        matches
+          .slice(page * size, (page + 1) * size)
+          .map(
+            (x) =>
+              '<a href="https://isaac.huijiwiki.com/wiki/' +
+              x.key.toUpperCase() +
+              '" target="_blank" rel="noreferrer" title="' +
+              esc([label(x), x.en, ...x.alt].join(" · ")) +
+              '">' +
+              ItemIcons.slot(x.key) +
+              "<span>" +
+              esc(label(x)) +
+              "</span><small>" +
+              x.key.toUpperCase() +
+              "</small></a>",
+          )
+          .join("") || "<p>没有找到匹配的物品</p>";
+      $("#page").textContent = matches.length + " 件 · " + (pages ? page + 1 : 0) + " / " + pages;
+      $("#earlier").disabled = !page;
+      $("#later").disabled = page + 1 >= pages;
+    }
+    field.oninput = scope.onchange = () => show(0);
+    $("#earlier").onclick = () => show(-1);
+    $("#later").onclick = () => show(1);
+    show(0);
   }
   function heart(full) {
     return (
-      '<svg viewBox="0 0 16 14" shape-rendering="crispEdges"><path fill="' +
-      (full ? "#aa2d53" : "#4a405c") +
-      '" d="M2 0h4v2h4V0h4v2h2v6h-2v2h-2v2h-2v2H6v-2H4v-2H2V8H0V2h2z"/><path fill="' +
-      (full ? "#ff647e" : "#625975") +
-      '" d="M2 0h4v2h4V0h4v2h2v4h-2v2h-2v2h-2v2H6v-2H4V8H2V6H0V2h2z"/><path fill="' +
-      (full ? "#ffb9bd" : "#827698") +
-      '" d="M2 2h3v2H2z"/></svg>'
+      '<img class="' + (full ? "full" : "spent") + '" width="24" height="22" src="mark.svg" alt="">'
     );
   }
   function answerHTML(key, title, action) {
@@ -203,35 +275,50 @@
           "</div>",
       )
       .join("");
-    $("#empty").hidden = history.length > 0;
-    $("#n").textContent = history.length + " / " + tries;
     $("#hearts").innerHTML = Array.from({ length: tries }, (_, i) =>
       heart(i < tries - history.length),
     ).join("");
     $("#left").textContent = "剩余 " + (tries - history.length) + " 次机会";
   }
   function render() {
+    const menu = mode === "menu";
+    $("#menu").hidden = !menu;
+    $("#home").hidden = menu;
+    $("#play").hidden = menu;
+    if (menu) return;
     const multi = mode === "room",
-      practice = mode === "free",
+      practice = mode === "free" || mode === "trinket",
       s = state();
-    for (const el of $$("[data-mode]")) {
-      el.classList.toggle("selected", mode === el.dataset.mode);
-      el.setAttribute("aria-pressed", mode === el.dataset.mode);
-    }
-    $("#date").textContent = multi
-      ? "双人对战  /  120s"
-      : practice
-        ? "自由练习  /  " + pool(s.filter).length + " 件物品"
-        : "每日挑战  /  " + daily.date.replaceAll("-", ".");
+    const info = modes[mode];
+    $("#current").innerHTML =
+      ItemIcons.slot(info.item) +
+      "<span><b>" +
+      info.title +
+      "</b><small>" +
+      (multi
+        ? "每轮 120 秒"
+        : practice
+          ? pool(s.filter).length + " 件"
+          : daily.date.replaceAll("-", ".")) +
+      "</small></span>";
+    $("#buddy").innerHTML = ItemIcons.slot(info.buddy);
     $("#headline").textContent = multi
       ? room?.id
         ? "房间 " + room.id
         : "好友对决"
-      : practice
-        ? s.filter === "trinket"
-          ? "猜一件饰品"
-          : "猜一件道具"
-        : "猜猜今天的道具";
+      : mode === "trinket"
+        ? "猜一件饰品"
+        : practice
+          ? "猜一件道具"
+          : "猜猜今天的道具";
+    $("#yesterday").hidden = mode !== "daily";
+    if (mode === "daily") {
+      const date = new Date(daily.date);
+      date.setUTCDate(date.getUTCDate() - 1);
+      const x = byKey.get(choose("all", date.toISOString().slice(0, 10)));
+      $("#yesterday").innerHTML =
+        "<h3>昨日道具</h3>" + ItemIcons.slot(x.key) + "<div>" + esc(label(x)) + "</div>";
+    }
     const lobby = multi && (!room || ["waiting", "closed"].includes(room.phase));
     $("#setup").hidden = !lobby;
     $(".health").hidden = lobby;
@@ -242,6 +329,7 @@
       return;
     }
     $("#filters").hidden = !practice;
+    $("#hints").textContent = 2 - s.hint + "/2";
     if (practice)
       for (const [sel, v] of [
         ["filter", s.filter],
@@ -268,7 +356,7 @@
         room.opponent +
         " 次" +
         (room.otherPass ? "（已结束）" : "") +
-        '</span><span class="clock"></span><button class="muted-btn" data-action="leave">退出房间</button>';
+        '</span><button class="muted-btn" data-action="leave">退出房间</button>';
       if (room.phase === "ended") {
         const result = room.over
           ? room.score[0] > room.score[1]
@@ -328,14 +416,18 @@
         : practice && s.filter === "four"
           ? ["妈刀", "圣心", "D6"]
           : ["妈刀", "金选", "D6"];
-    $("#example").innerHTML =
-      "试试" + examples.map((t) => '<button data-example="' + t + '">' + t + "</button>").join("");
+    const candidates = new Set(pool(multi ? "all" : s.filter));
+    $("#example").innerHTML = examples
+      .map((t) => {
+        const x = search(t, trinket ? "t" : "c").find((x) => candidates.has(x));
+        return x ? '<button data-example="' + t + '">' + ItemIcons.slot(x.key) + t + "</button>" : "";
+      })
+      .join("");
     if (end) $("#left").textContent = multi ? "本轮已完成" : s.end === "win" ? "挑战成功" : "挑战结束";
-    ItemIcons.refresh();
     tick();
   }
   function persist() {
-    if (mode !== "room") save(mode, state());
+    if (mode !== "room" && mode !== "menu") save(mode, state());
   }
   function finish(reason) {
     const s = state();
@@ -363,8 +455,9 @@
   function tick() {
     let ms;
     if (mode === "room" && room?.phase === "playing") ms = room.until - Date.now();
-    if (mode === "free" && !free.end && free.seconds) {
-      ms = free.deadline ? free.deadline - Date.now() : free.seconds * 1000;
+    const s = state();
+    if ((mode === "free" || mode === "trinket") && !s.end && s.seconds) {
+      ms = s.deadline ? s.deadline - Date.now() : s.seconds * 1000;
       if (ms <= 0) {
         finish("time");
         return;
@@ -432,20 +525,25 @@
               "<strong>" +
               x.key.toUpperCase() +
               "</strong>" +
+              "<span>" +
               esc(label(x)) +
-              (a ? "<small>" + esc(a) + "</small>" : "") +
+              (a ? "<small>（" + esc(a) + "）</small>" : "") +
               "<em>" +
               esc(x.en) +
-              "</em></button>"
+              "</em></span></button>"
             );
           })
           .join("")
       : "<p>当前题库没有匹配项，试试其他名字或编号。</p>";
     results.hidden = false;
-    ItemIcons.refresh();
     results.scrollTop = 0;
     $q.setAttribute("aria-expanded", "true");
     select();
+    // Keep the field and first matches in view on short screens.
+    const rect = results.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const bottom = viewport ? viewport.offsetTop + viewport.height : innerHeight;
+    if (rect.top + Math.min(rect.height, 180) > bottom - 8) $q.scrollIntoView({ block: "center" });
   }
   async function guess(x) {
     if (busy || !x || $("#form").hidden) return;
@@ -478,6 +576,10 @@
       render();
     }
     if (!$("#form").hidden) $q.focus({ preventScroll: true });
+    const latest = $("#history .row");
+    if (latest && latest.getBoundingClientRect().bottom > innerHeight) {
+      latest.scrollIntoView({ block: "nearest" });
+    }
   }
   $q.addEventListener("compositionstart", () => (ime = true));
   $q.addEventListener("compositionend", () => {
@@ -525,28 +627,50 @@
     if (!e.target.closest("form")) dismiss();
   });
   function newFree() {
-    free = solo($("#filter").value, +$("#attempts").value, +$("#seconds").value, null, free.key);
+    const round = solo(
+      $("#filter").value,
+      +$("#attempts").value,
+      +$("#seconds").value,
+      null,
+      state().key,
+    );
+    if (mode === "trinket") trinkets = round;
+    else free = round;
     resetInput();
     persist();
     render();
   }
-  function changeMode(next) {
+  function changeMode(next, push = true) {
     if (next === mode) return;
     if (mode === "room" && session) {
+      if (!push) history.pushState(null, "", "#room");
       confirm("退出当前房间？", "双方的对局都会结束。", async () => {
         await leave();
         changeMode(next);
       });
       return;
     }
+    if (push) history.pushState(null, "", next === "menu" ? location.href.split("#")[0] : "#" + next);
     mode = next;
     resetInput();
-    save("mode", mode);
     render();
+    window.scrollTo(0, 0);
   }
+  window.addEventListener("popstate", () => {
+    if ($("dialog").open) $("dialog").close();
+    changeMode(route(), false);
+  });
   for (const sel of $$("#filters select"))
     sel.onchange = () => {
-      if (free.guesses.length && !free.end) {
+      const filter = $("#filter").value;
+      const next = filter === "trinket" ? "trinket" : "free";
+      if (next !== mode) {
+        changeMode(next);
+        if (next === "trinket" || filter === free.filter) return;
+        $("#filter").value = filter;
+      }
+      const s = state();
+      if (s.guesses.length && !s.end) {
         confirm("重新开始练习？", "更改条件会结束当前练习。", newFree);
         $("dialog").addEventListener("close", render, { once: true });
       } else newFree();
@@ -600,7 +724,6 @@
         session = data;
         save("session", session, sessionStorage);
         mode = "room";
-        save("mode", mode);
         data = await post({ ...session, op: "state" });
         if (version !== roomVersion) return;
       }
@@ -660,8 +783,16 @@
     }
     const s = state();
     switch (b.dataset.action) {
-      case "icons":
-        ItemIcons.open(modal);
+      case "catalog":
+        catalog();
+        break;
+      case "prev":
+      case "forward":
+        changeMode(
+          order[
+            (order.indexOf(mode) + (b.dataset.action === "prev" ? -1 : 1) + order.length) % order.length
+          ],
+        );
         break;
       case "stats":
         stats();
@@ -670,7 +801,7 @@
         help();
         break;
       case "new":
-        if (free.guesses.length && !free.end) confirm("换一题？", "这局练习的进度将清空。", newFree);
+        if (s.guesses.length && !s.end) confirm("换一题？", "这局练习的进度将清空。", newFree);
         else newFree();
         break;
       case "hint":
@@ -694,8 +825,8 @@
         break;
       case "copy":
         copy(
-          "地窖寻物 · " +
-            (mode === "free" ? "自由练习" : s.date) +
+          "撒一把 · " +
+            (mode === "daily" ? s.date : modes[mode].title) +
             " " +
             (s.end === "win" ? s.guesses.length : "X") +
             "/" +
@@ -706,7 +837,7 @@
             s.guesses
               .map((k) =>
                 compare(k, s.key)
-                  .map((v) => ({ yes: "🟩", near: "🟨", no: "⬛" })[v.c])
+                  .map((v) => ({ yes: "🟩", near: "🟧", no: "🟥" })[v.c])
                   .join(""),
               )
               .join("\n"),

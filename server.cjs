@@ -22,8 +22,20 @@ const files = new Set([
   "catalog.js",
   "mark.svg",
   "dungeon.svg",
+  "paper.svg",
+  "pixel-sc.woff2",
+  "pixel-latin.woff2",
+  "Trinket_sprite.png",
+  "Collectibles_sprite.png",
 ]);
-const types = { js: "text/javascript", html: "text/html", css: "text/css", svg: "image/svg+xml" };
+const types = {
+  js: "text/javascript",
+  html: "text/html",
+  css: "text/css",
+  svg: "image/svg+xml",
+  png: "image/png",
+  woff2: "font/woff2",
+};
 function fail(reason) {
   throw Error(reason);
 }
@@ -131,7 +143,10 @@ function makeServer() {
         "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
     };
     const send = (status, mime, body) => {
-      res.writeHead(status, { ...headers, "Content-Type": mime + "; charset=utf-8" });
+      res.writeHead(status, {
+        ...headers,
+        "Content-Type": mime.startsWith("text/") ? mime + "; charset=utf-8" : mime,
+      });
       res.end(body);
     };
     const file = req.url.split("?")[0].slice(1) || "index.html";
@@ -171,7 +186,7 @@ if (require.main === module) {
     process.exitCode = 1;
   });
   server.listen(port, lan ? "0.0.0.0" : "127.0.0.1", () => {
-    console.log("地窖寻物  http://127.0.0.1:" + port);
+    console.log("撒一把  http://127.0.0.1:" + port);
     if (lan)
       for (const net of Object.values(require("node:os").networkInterfaces()))
         for (const addr of net)

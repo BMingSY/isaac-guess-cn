@@ -37,6 +37,11 @@ server.listen(0, "127.0.0.1", async () => {
       "app.js",
       "style.css",
       "dungeon.svg",
+      "paper.svg",
+      "pixel-sc.woff2",
+      "pixel-latin.woff2",
+      "Trinket_sprite.png",
+      "Collectibles_sprite.png",
       "mark.svg",
     ])
       assert.equal((await fetch(base + "/" + path)).status, 200);
