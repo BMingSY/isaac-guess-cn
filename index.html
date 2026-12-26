@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100f1d"><title>地窖寻物 · 以撒道具猜谜</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="wrap top">
+<div class="logo"><img src="mark.svg" width="38" alt="">地窖寻物</div>
+<nav aria-label="选择模式">
+<button data-mode="daily" class="selected"><i data-i="calendar"></i>每日挑战</button>
+<button data-mode="free"><i data-i="dice"></i>自由练习</button>
+<button data-mode="room"><i data-i="swords"></i>双人对战</button>
+</nav>
+<div class="tools"><button data-action="stats" aria-label="战绩" title="我的战绩"><i data-i="stats"></i></button><button data-action="help" aria-label="玩法说明" title="玩法说明"><i data-i="help"></i></button></div>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<div class="overline" id="date"></div>
+<h1 id="headline">猜猜今天的道具</h1>
+<div class="health"><div id="hearts" aria-hidden="true"></div><span id="left"></span></div>
+</section>
+<section id="duel" hidden></section>
+<section id="setup" hidden></section>
+<section id="tools">
+<div class="sub" id="filters" hidden>
+<label>题库<select id="filter"><option value="all">全部道具</option><option value="high">品质 3 及以上</option><option value="four">仅品质 4</option><option value="active">主动道具</option><option value="trinket">全部饰品</option></select></label>
+<label>机会<select id="attempts"><option>8</option><option>12</option><option>5</option></select></label>
+<label>限时<select id="seconds"><option value="0">不限时</option><option value="120">120 秒</option><option value="60">60 秒</option></select></label>
+<button data-action="new"><i data-i="shuffle"></i>换一题</button>
+</div>
+<section id="finish" hidden></section>
+<form autocomplete="off" id="form">
+<div class="search"><i data-i="search"></i><input id="q" autocomplete="off" spellcheck="false" role="combobox" aria-controls="results" aria-expanded="false" aria-label="搜索物品" placeholder="输入道具名、别称、拼音或编号…"><button id="clear" type="button" aria-label="清空" hidden>×</button>
+<div id="results" role="listbox" hidden></div>
+</div>
+<button class="gold" id="submit">猜一次 <i data-i="enter"></i></button>
+</form>
+<div class="sub" id="support"><div id="example"></div><div class="links"><span class="clock"></span><button data-action="hint"><i data-i="hint"></i>提示</button><button data-action="giveup"><i data-i="flag"></i>放弃</button></div></div>
+<div id="clue" hidden></div>
+<div class="board-head"><h2>猜测记录 <span id="n"></span></h2>
+<div class="legend"><span>匹配</span><span>接近或部分匹配</span><span>不匹配</span><span>↑↓ 目标更高或更低</span></div></div>
+<section class="board"><div class="scroll"><div id="head"></div><div id="history"></div></div>
+<div id="empty"><img src="mark.svg" alt="" width="54"><strong>还没有猜测记录</strong><span>选一件物品试试，看看哪些线索能对上。</span></div></section>
+</section>
+<footer><span>地窖寻物　·　以撒的结合非官方猜谜</span><a href="https://isaac.huijiwiki.com/wiki/Data%3AItemKeywords.tabx" target="_blank" rel="noreferrer">词库来源　灰机 Wiki ↗</a></footer>
+</main>
+<dialog><div id="modal"></div><button class="close" data-action="close" aria-label="关闭">×</button></dialog>
+<div id="notice" role="status" hidden></div>
+<script src="catalog.js"></script><script src="search.js"></script><script src="engine.js"></script><script src="icons.js"></script><script src="app.js"></script>
+</body></html>
