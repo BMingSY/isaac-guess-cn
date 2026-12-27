@@ -330,3 +330,50 @@ test("a stale vote expires and leaving after a win preserves the result but disa
   assert(last.over && last.rematch.left && !last.rematch.voted);
   assert.equal(last.answer, "c1");
 });
+
+test("replay timestamps stay ordered across a backward clock adjustment", async (t) => {
+  const rpc = await setup(t);
+  let clock = Date.now();
+  t.mock.method(Date, "now", () => clock);
+  const a = await rpc("create");
+  const b = await rpc("join", { id: a.id });
+  clock += 3500;
+  await rpc("pass", a, { no: 1 });
+  clock -= 2000;
+  const replay = (await rpc("pass", b, { no: 1 })).replays[0];
+  assert.deepEqual(
+    replay.events.map((event) => event.at),
+    [3500, 3500],
+  );
+  assert.equal(replay.duration, 3500);
+});
+
+test("arcade stats only count recent room players and ongoing rounds", async (t) => {
+  const server = makeServer({ publicOrigin: null }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const now = Date.now();
+  let clock = now + 7 * 3600000;
+  t.mock.method(Date, "now", () => clock);
+  const check = async (online, rooms) => {
+    const reply = await fetch(base + "/game-status");
+    assert.equal(reply.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await reply.json(), { online, rooms });
+  };
+  const rpc = await setup(t);
+  await check(0, 0);
+  const a = await rpc("create");
+  await check(1, 0);
+  const b = await rpc("join", { id: a.id });
+  await check(2, 1);
+  await rpc("pass", a, { no: 1 });
+  await rpc("pass", b, { no: 1 });
+  await check(2, 0);
+  clock += 31000;
+  await check(0, 0);
+  await rpc("state", a);
+  await check(1, 0);
+  await rpc("leave", a);
+  await check(0, 0);
+});

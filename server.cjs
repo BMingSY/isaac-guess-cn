@@ -60,7 +60,8 @@ function startMatch(r, now) {
 }
 function elapsed(r, now) {
   const roundMs = r.rules.seconds * 1000;
-  return Math.max(0, Math.min(roundMs, roundMs - (r.until - now)));
+  // A backward wall-clock correction must not move later replay events before earlier ones.
+  return Math.max(r.events.at(-1)?.at ?? 0, Math.min(roundMs, roundMs - (r.until - now)));
 }
 function finish(r, winner, now) {
   r.phase = "ended";
@@ -88,6 +89,18 @@ function replaysFor(r, me) {
     winner: round.winner === null ? null : Number(round.winner !== me),
     events: round.events.map((e) => ({ ...e, player: Number(e.player !== me) })),
   }));
+}
+// Only aggregate active room seats. Solo players never need to send a heartbeat.
+function gameStatus(now) {
+  let online = 0,
+    playing = 0;
+  for (const room of rooms.values()) {
+    if (room.left || room.phase === "closed" || now - room.started > 6 * 3600000) continue;
+    const active = room.presence.filter((t) => t > 0 && now - t <= 30000).length;
+    online += active;
+    if (active && room.phase === "playing" && room.until > now) playing++;
+  }
+  return { online, rooms: playing };
 }
 function api(v) {
   const now = Date.now();
@@ -240,6 +253,8 @@ function makeServer({ publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
       return res.end();
     }
     const file = req.url.split("?")[0].slice(1) || "index.html";
+    if ((req.method === "GET" || req.method === "HEAD") && file === "game-status")
+      return send(200, "application/json", JSON.stringify(gameStatus(Date.now())));
     if ((req.method === "GET" || req.method === "HEAD") && files.has(file)) {
       if (origin) {
         // Keep the HTML intact through the proxy so it matches the self-only CSP.

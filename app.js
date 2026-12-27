@@ -125,6 +125,7 @@
   };
   const order = Object.keys(modes);
   const online = location.protocol === "https:";
+  $("#arcade").hidden = location.origin !== "https://isaac-guess.lzh-qwq.top";
   const hasInvite = () => location.hash.startsWith("#room/");
   const roomCode = (s) =>
     s

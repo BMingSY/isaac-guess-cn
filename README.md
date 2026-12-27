@@ -56,3 +56,5 @@ PUBLIC_ORIGIN=https://game.example.com node server.cjs
 ## 测试
 
 运行 `node --test`，覆盖名称与效果搜索、图集与编号映射、中文名长度、旧回放兼容性、练习与对战题库筛选、混池切换、双人进度隐藏、回放顺序、各赛制结算、同房再战，以及本机、局域网和 HTTPS 代理下的来源校验。
+
+游戏厅通过 `GET /game-status` 读取最近 30 秒的房间在线席位数和进行中的对局数。接口只返回 `online` 和 `rooms` 两个数字。单人模式不发送心跳。
