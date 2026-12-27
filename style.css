@@ -314,26 +314,15 @@ footer a:hover {
   font-size: 22px;
 }
 #filters {
-  display: grid;
-  grid-template-columns: 1.5fr 0.7fr 1fr auto;
-  align-items: end;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
   gap: 6px;
   font-size: 16px;
   margin-bottom: 14px;
 }
-#filters label {
-  text-align: left;
-  min-width: 0;
-}
-#filters select {
-  display: block;
-  width: 100%;
-  font-size: 16px;
-  margin-top: 4px;
-  padding-inline: 3px;
-  height: 34px;
-}
-#filters button {
+#filters [data-action="new"] {
   width: 32px;
   height: 34px;
 }
@@ -442,28 +431,27 @@ footer a:hover {
 .board {
   width: min(980px, 100% - 32px);
   padding-block: 21px;
+  --fields: 1.28fr 0.76fr 0.7fr 1.67fr 1.43fr 1.04fr 0.83fr 0.88fr;
+  --columns: var(--fields);
+}
+.board.trinket {
+  --fields: 1.3fr 1.2fr 1.2fr 0.85fr 0.85fr;
+}
+.board.classic {
+  --fields: 1.16fr 0.8fr 0.75fr 1.7fr 1.16fr 0.85fr 0.95fr;
+}
+.board.with-length {
+  --columns: var(--fields) minmax(92px, 1.15fr);
 }
 .head,
 .row {
   display: grid;
-  grid-template-columns: 1.16fr 0.8fr 0.75fr 1.7fr 1.16fr 0.85fr 0.95fr 0.86fr;
+  grid-template-columns: var(--columns) 0.86fr;
   gap: 5px;
 }
-.trinket .head,
-.trinket .row {
-  grid-template-columns: 1.3fr repeat(5, 1fr);
-}
-.duel-items .head,
-.duel-items .row {
-  --item-columns: 1.28fr 0.76fr 0.7fr 1.67fr 1.43fr 1.04fr 0.83fr 0.88fr;
-  grid-template-columns: var(--item-columns) 0.86fr;
-}
 @media (min-width: 781px) {
-  .duel-items.no-id :is(.head, .row) {
-    grid-template-columns: var(--item-columns);
-  }
-  .trinket.no-id :is(.head, .row) {
-    grid-template-columns: 1.3fr 1.2fr 1.2fr 0.85fr 0.85fr;
+  .no-id :is(.head, .row) {
+    grid-template-columns: var(--columns);
   }
 }
 .effect-text {
@@ -601,7 +589,10 @@ footer a:hover {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.track:first-child {
+.tracks:has(.track:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.track:first-child:not(:only-child) {
   padding-right: 14px;
   border-right: 2px solid #956f53;
 }
@@ -821,7 +812,7 @@ dialog:has(#replay) {
     font-size: 15px;
     min-height: 32px;
   }
-  .track:first-child {
+  .track:first-child:not(:only-child) {
     padding-right: 7px;
   }
   .track + .track {
@@ -893,7 +884,15 @@ dialog:has(#replay) {
   padding: 20px 24px;
   gap: 22px;
 }
-#setup #roomBuilder {
+dialog:has(#roomBuilder) {
+  width: min(480px, 100% - 16px);
+  max-height: 94dvh;
+  padding: 38px clamp(10px, 4vw, 20px) 18px;
+}
+#modal .limits {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#roomBuilder {
   min-width: 0;
   text-align: left;
   padding: 0;
@@ -991,7 +990,7 @@ dialog:has(#replay) {
   height: 100%;
   font-size: 15px;
 }
-#setup #clearPools {
+#roomBuilder #clearPools {
   font-size: 15px;
   min-height: 28px;
   padding: 3px 6px;
@@ -1035,7 +1034,7 @@ dialog:has(#replay) {
   margin-bottom: 8px;
   font-size: 16px;
 }
-#setup [data-action="create"] {
+#roomBuilder > .gold {
   width: 100%;
   font-size: 19px;
   min-height: 42px;
@@ -1172,6 +1171,7 @@ dialog:has(#replay) {
   font-size: 17px;
 }
 .row-end {
+  flex-wrap: wrap;
   justify-content: center;
   margin-top: 20px;
   gap: 12px;
@@ -1304,38 +1304,31 @@ dialog:has(#atlas) {
   .head {
     display: none;
   }
-  .board:not(:has(.row)) {
-    display: none;
-  }
-  .in-duel #tools .board {
-    display: block;
-  }
-  .in-duel #tools .board:not(:has(.row)) .head {
+  #tools .board:not(:has(.row)) .head {
     display: grid;
   }
-  .in-duel #head div {
+  #head div {
     font-size: 15px;
     border-bottom-width: 1px;
-    padding: 3px;
+    padding: 3px 0;
   }
-  .board .row {
-    grid-template-columns: repeat(4, 1fr);
+  .board :is(.head, .row) {
+    grid-template-columns: repeat(24, minmax(0, 1fr));
     gap: 4px;
     margin: 0;
   }
-  .in-duel #tools .board:not(:has(.row)) .head,
-  .board.trinket .row,
-  .board.duel-items .row {
-    grid-template-columns: repeat(var(--mobile-cols, 3), minmax(0, 1fr));
+  .board :is(.head, .row) > div {
+    grid-column: span 8;
   }
-  .board.no-id {
-    --mobile-cols: 6;
+  /* Leave room for 中文名长度 in the four-cell closing row. */
+  .with-length:not(.no-id) :is(.head, .row) > div:nth-last-of-type(4) {
+    grid-column: span 6;
   }
-  .no-id :is(.head, .row) > div {
-    grid-column: span 2;
+  .with-length:not(.no-id) :is(.head, .row) > div:is(:nth-last-of-type(3), :last-of-type) {
+    grid-column: span 5;
   }
-  .no-id :is(.head, .row) > div:nth-last-of-type(-n + 2) {
-    grid-column: span 3;
+  .board:is([data-columns="8"], [data-columns="5"]) :is(.head, .row) > div:nth-last-of-type(-n + 2) {
+    grid-column: span 12;
   }
   .row > div {
     min-height: 76px;
@@ -1384,12 +1377,17 @@ dialog:has(#atlas) {
   body::before {
     background-size: 110% 100%;
   }
-  #filters {
-    grid-template-columns: 1.5fr 0.7fr 1fr 28px;
-    gap: 4px;
+  #filters,
+  #finish .row-end {
+    gap: 6px;
   }
-  #filters select {
+  #practiceSummary {
+    font-size: 14px;
+  }
+  #filters button,
+  #finish .row-end button {
     font-size: 15px;
+    padding-inline: 6px;
   }
   #buddy {
     margin: 0;
@@ -1445,6 +1443,10 @@ dialog:has(#atlas) {
   .in-duel .clock {
     font-size: 19px;
   }
+  .row > div[data-head="编号"] {
+    font-size: 14px;
+    padding-inline: 0;
+  }
   .replay-title h2 {
     font-size: 19px;
   }
@@ -1460,17 +1462,22 @@ dialog:has(#atlas) {
     --icon: 27px;
   }
   #filters {
-    grid-template-columns: 1.3fr 0.65fr 1fr 23px;
+    gap: 3px;
   }
-  #filters select {
-    padding-inline: 0;
-    font-size: 14px;
+  #filters button {
+    padding-inline: 4px;
   }
   #buddy {
     --icon: 58px;
   }
   .panel {
     padding: 10px;
+  }
+}
+@media (min-width: 781px) and (max-width: 950px) {
+  .row > div {
+    font-size: 15px;
+    padding-inline: 1px;
   }
 }
 @media (max-height: 700px) {

@@ -57,33 +57,15 @@
               <div id="buddy" aria-hidden="true"></div>
             </div>
             <div id="filters" hidden>
-              <label
-                >题库<select id="filter">
-                  <option value="all">全部道具</option>
-                  <option value="high">品质 3 及以上</option>
-                  <option value="four">仅品质 4</option>
-                  <option value="active">主动道具</option>
-                  <option value="trinket">全部饰品</option>
-                </select></label
-              >
-              <label
-                >机会<select id="attempts">
-                  <option>8</option>
-                  <option>12</option>
-                  <option>5</option>
-                </select></label
-              >
-              <label
-                >限时<select id="seconds">
-                  <option value="0">不限时</option>
-                  <option value="120">120 秒</option>
-                  <option value="60">60 秒</option>
-                </select></label
-              >
+              <button class="muted-btn" data-action="practiceRules">题库与规则</button>
+              <span id="practiceSummary"></span>
               <button data-action="new" title="换一题" aria-label="换一题">
                 <i data-i="shuffle"></i>
               </button>
             </div>
+            <label class="id-rule" id="dailyRule" hidden>
+              <input type="checkbox" id="dailyHideId" />隐藏编号线索<small>与练习共用</small>
+            </label>
             <section id="finish" hidden></section>
             <form autocomplete="off" id="form">
               <div class="search">

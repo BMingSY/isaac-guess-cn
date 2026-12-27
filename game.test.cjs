@@ -59,7 +59,7 @@ server.listen(0, "127.0.0.1", async () => {
       const other = await call("state", a);
       assert.equal(other.opponent, 1);
       assert.equal(other.history.length, 0);
-      assert.deepEqual(other.opponentProgress, [compare("c114", "c1", "item").map((cell) => cell.c)]);
+      assert.deepEqual(other.opponentProgress, [compare("c114", "c1").map((cell) => cell.c)]);
       assert(!other.replays && !other.answer);
       assert(!JSON.stringify(other).includes("c114"));
       assert((await call("guess", b, { no: 1, guess: "c114" })).error);

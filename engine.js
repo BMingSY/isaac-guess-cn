@@ -2,8 +2,8 @@
   const { list, byKey, label } = IsaacSearch;
   const all = list.filter((x) => x.key[0] === "c" && !["c59", "c656"].includes(x.key));
   const trinkets = list.filter((x) => x.key[0] === "t");
-  const roomModes = { item: "道具", trinket: "饰品", mixed: "混池" };
-  const roomFilters = {
+  const poolModes = { item: "道具", trinket: "饰品", mixed: "混池" };
+  const itemFilters = {
     all: "全部道具",
     high: "品质 3 及以上",
     four: "仅品质 4",
@@ -16,7 +16,8 @@
     for (const name of x.pools) sourceCounts.set(name, (sourceCounts.get(name) || 0) + 1);
   const sources = [...sourceCounts.keys()].sort((a, b) => sourceCounts.get(b) - sourceCounts.get(a));
   const attempts = [5, 8, 12],
-    durations = [60, 120, 180];
+    durations = [60, 120, 180],
+    practiceDurations = [0, ...durations];
   const defaultRules = {
     mode: "item",
     filter: "all",
@@ -36,26 +37,30 @@
     if (filter === "trinket") return trinkets;
     return all;
   }
-  function roomPool({ mode, filter, pools }, category = mode) {
+  function poolFor({ mode, filter, pools }, category = mode) {
     if (mode === "mixed") mode = category;
     if (mode === "trinket") return trinkets;
     let items = pool(filter);
     if (pools.length) items = items.filter((x) => x.pools.some((p) => pools.includes(p)));
     return mode === "mixed" ? items.concat(trinkets) : items;
   }
-  function roomRules(input = {}) {
-    if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("房间规则格式错误");
-    const { mode, filter, pools, tries, seconds, hideIdClue } = { ...defaultRules, ...input };
+  function normalizeRules(input = {}, { practice = false } = {}) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("规则格式错误");
+    const { mode, filter, pools, tries, seconds, hideIdClue } = {
+      ...defaultRules,
+      seconds: practice ? 0 : defaultRules.seconds,
+      ...input,
+    };
     if (
-      !Object.keys(roomModes).includes(mode) ||
-      !Object.keys(roomFilters).includes(filter) ||
+      !Object.keys(poolModes).includes(mode) ||
+      !Object.keys(itemFilters).includes(filter) ||
       !Array.isArray(pools) ||
       pools.some((p) => !sources.includes(p)) ||
       typeof hideIdClue !== "boolean" ||
       !attempts.includes(tries) ||
-      !durations.includes(seconds)
+      !(practice ? practiceDurations : durations).includes(seconds)
     )
-      throw Error("不支持的房间规则");
+      throw Error("不支持的对局规则");
     const rules = {
       mode,
       filter: mode === "trinket" ? "all" : filter,
@@ -64,11 +69,11 @@
       seconds,
       hideIdClue,
     };
-    if (mode !== "trinket" && roomPool(rules, "item").length < 2)
+    if (mode !== "trinket" && poolFor(rules, "item").length < 2)
       throw Error("请扩大道具范围，至少需要 2 件道具");
     return rules;
   }
-  function roomTarget(items, mode, previous) {
+  function drawTarget(items, mode, previous) {
     // Equal odds for the two categories even when a source has very few items.
     const category = mode === "mixed" ? (Math.random() < 0.5 ? "c" : "t") : null;
     const choices = items.filter((x) => x.key !== previous && (!category || x.key[0] === category));
@@ -84,17 +89,22 @@
     n ^= n << 5;
     return items[(n >>> 0) % items.length].key;
   }
-  const names = ["物品", "品质", "类型", "道具池", "标签", "解锁", "版本", "编号"];
-  const trinket = ["饰品", "中文名长度", "英文名长度", "解锁", "版本", "编号"];
-  const duelColumns = {
-    item: ["道具", "品质", "类型", "道具池", "效果", "标签", "解锁", "版本", "编号"],
-    trinket: ["饰品", "效果", "触发条件", "解锁", "版本", "编号"],
-  };
-  function columns(key, { hideIdClue } = {}) {
-    const heads = duelColumns[key] || (key.startsWith("t") ? trinket : names);
-    return hideIdClue ? heads.slice(0, -1) : heads;
+  const categoryOf = (key) => (key.startsWith("t") ? "trinket" : "item");
+  // Replays predate both the effects (v1) and Chinese name length (v2) columns.
+  const clueVersion = 2;
+  function columns(key, { hideIdClue, version = clueVersion } = {}) {
+    const heads =
+      categoryOf(key) === "trinket"
+        ? ["饰品", "效果", "触发条件"]
+        : version === 0
+          ? ["物品", "品质", "类型", "道具池", "标签"]
+          : ["道具", "品质", "类型", "道具池", "效果", "标签"];
+    heads.push("解锁", "版本");
+    if (version >= 2) heads.push("中文名长度");
+    if (!hideIdClue) heads.push("编号");
+    return heads;
   }
-  function compare(guess, target, mode, { hideIdClue } = {}) {
+  function compare(guess, target, { hideIdClue, version = clueVersion } = {}) {
     if (guess[0] !== target[0]) throw Error("请猜本轮指定的类别");
     const x = byKey.get(guess),
       y = byKey.get(target);
@@ -116,19 +126,18 @@
         num(x.quality, y.quality, 1, "Q" + x.quality),
         same(x.kind, x.kind === y.kind),
         overlap(x.pools, y.pools),
-        ...(mode === "item" ? [overlap(x.effects, y.effects)] : []),
+        ...(version >= 1 ? [overlap(x.effects, y.effects)] : []),
         overlap(x.sets, y.sets),
       ];
-    } else if (mode === "trinket") {
-      clues = [overlap(x.effects, y.effects), overlap(x.triggers, y.triggers)];
     } else {
-      clues = [num([...x.zh].length, [...y.zh].length), num([...x.en].length, [...y.en].length)];
+      clues = [overlap(x.effects, y.effects), overlap(x.triggers, y.triggers)];
     }
     return [
       same(label(x)),
       ...clues,
       same(x.unlock ? "需解锁" : "初始", x.unlock === y.unlock),
       num(versions.indexOf(x.ver), versions.indexOf(y.ver), 1, x.ver),
+      ...(version >= 2 ? [num([...x.zh].length, [...y.zh].length)] : []),
       ...(hideIdClue ? [] : [num(x.id, y.id, 25)]),
     ];
   }
@@ -139,14 +148,17 @@
     pool,
     compare,
     columns,
-    roomModes,
-    roomFilters,
+    categoryOf,
+    clueVersion,
+    poolModes,
+    itemFilters,
     sources,
     attempts,
     durations,
+    practiceDurations,
     defaultRules,
-    roomPool,
-    roomRules,
-    roomTarget,
+    poolFor,
+    normalizeRules,
+    drawTarget,
   };
 })();

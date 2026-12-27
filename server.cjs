@@ -6,7 +6,7 @@ const { randomBytes, randomInt } = require("node:crypto");
 require("./catalog.js");
 require("./search.js");
 require("./engine.js");
-const { compare, roomPool, roomRules, roomTarget } = Game;
+const { compare, poolFor, normalizeRules, drawTarget } = Game;
 const rooms = new Map();
 const token = () => randomBytes(18).toString("hex");
 const code = () =>
@@ -39,8 +39,8 @@ function fail(reason) {
   throw Error(reason);
 }
 function round(r, now) {
-  r.target = roomTarget(r.items, r.rules.mode, r.target);
-  r.category = r.target[0] === "t" ? "trinket" : "item";
+  r.target = drawTarget(r.items, r.rules.mode, r.target);
+  r.category = Game.categoryOf(r.target);
   r.no++;
   r.until = now + r.rules.seconds * 1000;
   r.history = [[], []];
@@ -71,6 +71,7 @@ function finish(r, winner, now) {
     match: r.match,
     no: r.no,
     mode: r.category,
+    version: Game.clueVersion,
     tries: r.rules.tries,
     hideIdClue: r.rules.hideIdClue,
     answer: r.target,
@@ -94,8 +95,8 @@ function api(v) {
     if (now - r.seen > 30 * 60000 || now - r.started > 6 * 3600000) rooms.delete(id);
   if (v.op === "create") {
     if (rooms.size >= 128) fail("房间数量已达上限");
-    const rules = roomRules(v.rules);
-    const items = roomPool(rules);
+    const rules = normalizeRules(v.rules);
+    const items = poolFor(rules);
     let id = code();
     while (rooms.has(id)) id = code();
     const key = token();
@@ -189,7 +190,7 @@ function api(v) {
   const alreadySeen = v.op === "state" && current && v.haveReplay === true;
   if ((r.phase === "ended" && !alreadySeen) || r.phase === "closed") state.replays = replaysFor(r, me);
   if (["waiting", "closed"].includes(r.phase)) return state;
-  const clues = (key) => compare(key, r.target, r.category, r.rules);
+  const clues = (key) => compare(key, r.target, r.rules);
   Object.assign(state, {
     category: r.category,
     history: r.history[me].map((key) => ({ key, cells: clues(key) })),
